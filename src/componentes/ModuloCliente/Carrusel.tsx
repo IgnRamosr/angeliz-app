@@ -10,7 +10,7 @@ export default function CarruselHorizontal({ children, className }: Props) {
 
   return (
     <div 
-      className={`relative max-lg:w-full  ${className ?? ""}`}
+      className={`relative max-lg:w-full w-full min-w-0 max-w-full  ${className ?? ""}`}
 
     >
 
@@ -19,14 +19,14 @@ export default function CarruselHorizontal({ children, className }: Props) {
         ref={ref}
         className={`
           flex gap-6 overflow-x-auto scroll-smooth 
-          snap-x snap-mandatory pb-6
+          snap-x snap-mandatory px-4 pt-4 pb-10
           scrollbar-thin scrollbar-thumb-gray-300 
           scrollbar-track-gray-100/50
           hover:scrollbar-thumb-gray-400
           transition-all duration-200
         `}
       >
-        <div className="flex gap-6 mx-auto px-1">
+        <div className="flex gap-6 mx-auto">
           {children}
         </div>
       </div>

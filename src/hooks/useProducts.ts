@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../supabase/supabaseClient";
 import type {Producto} from "../assets/types-interfaces/interfaces"
 import type { Grupo } from "../assets/types-interfaces/types";
+import { conReintento } from "../utils/conReintento";
 
 
 //Buscar productos
@@ -14,7 +15,9 @@ const [productos, setProductos] = useState<Producto[]>([]);
 
     useEffect(() => {
         const listarProductos = async () =>{
-            const {data,error} = await supabase.from('productos').select('*, imagenes_producto(url, es_principal)');
+            const {data,error} = await conReintento(() =>
+                supabase.from('productos').select('*, imagenes_producto(url, es_principal)')
+            );
 
             if(error){
                 console.log('Error al obtener los productos', error)
@@ -37,12 +40,14 @@ export const useProduct = (id: number) => {
 
     useEffect(() => {
         const buscarProductoPorId = async () => {
-            const {data,error} = await supabase
-            .from("productos")
-            .select("*, tipo_formulario,  imagenes_producto(url, es_principal), tamano_producto(tamano_id:id,tamano), sabor_producto(sabor_id,sabores(nombre))")
-            .order("tamano",{ ascending: true, referencedTable: "tamano_producto"})
-            .eq("id",id)
-            .single();
+            const {data,error} = await conReintento(() =>
+                supabase
+                .from("productos")
+                .select("*, tipo_formulario,  imagenes_producto(url, es_principal), tamano_producto(tamano_id:id,tamano), sabor_producto(sabor_id,sabores(nombre))")
+                .order("tamano",{ ascending: true, referencedTable: "tamano_producto"})
+                .eq("id",id)
+                .single()
+            );
 
             if(error){
                 setError('No se pudo obtener el producto');
@@ -75,11 +80,13 @@ export const useProductSearch = () => {
             setCargando(true);
             setError(null);
 
-            const {data,error} = await supabase
-            .from("productos")
-            .select("id, nombre, descripcion, precio_base, tipo_formulario, subcategoria_id , imagenes_producto(url, es_principal), tamano_producto(tamano_id:id,tamano), sabor_producto(sabor_id,sabores(nombre))")
-            .or(`nombre.ilike.%${busqueda}%,descripcion.ilike.%${busqueda}%`)
-            .limit(30);
+            const {data,error} = await conReintento(() =>
+                supabase
+                .from("productos")
+                .select("id, nombre, descripcion, precio_base, tipo_formulario, subcategoria_id , imagenes_producto(url, es_principal), tamano_producto(tamano_id:id,tamano), sabor_producto(sabor_id,sabores(nombre))")
+                .or(`nombre.ilike.%${busqueda}%,descripcion.ilike.%${busqueda}%`)
+                .limit(30)
+            );
             setCargando(false);
 
             if(error){
@@ -106,24 +113,28 @@ useEffect(() => {
     setCargando(true);
     setError(null);
     // 1) Traer subcategorías visibles/ordenadas (ajusta según tu esquema)
-    const { data: subcats, error: e1 } = await supabase
-    .from("subcategorias")
-    .select("id, nombre, visible")
-    .order("nombre", { ascending: true });
+    const { data: subcats, error: e1 } = await conReintento(() =>
+        supabase
+        .from("subcategorias")
+        .select("id, nombre, visible")
+        .order("nombre", { ascending: true })
+    );
 
     if (e1) { setError(e1.message); setCargando(false); return; }
     if (!subcats?.length) { setGrupos([]); setCargando(false); return; }
 
     // 2) Para cada subcat, traer productos (con imagen principal)
     const promesas = subcats.map(async (s) => {
-    const { data: prods } = await supabase
+    const { data: prods } = await conReintento(() =>
+        supabase
         .from("productos")
         .select(`
         id, nombre, precio_base,
         imagenes_producto ( url, es_principal )
         `)
         .eq("subcategoria_id", s.id)
-        .limit(limitPorSubcat);
+        .limit(limitPorSubcat)
+    );
 
     // Normaliza imagen principal al primero (opcional)
     const productos = (prods ?? []).map((p) => {
