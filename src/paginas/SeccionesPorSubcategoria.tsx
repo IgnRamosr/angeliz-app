@@ -2,9 +2,23 @@ import { useProductosPorSubcategoria } from "../hooks/useProducts";
 import CarruselHorizontal from "../componentes/ModuloCliente/Carrusel";
 import { CardProducto } from "../componentes/ModuloCliente/CardProducto";
 import { Loader2, AlertCircle, Sparkles } from "lucide-react";
+import { esTemporadaNavidena } from "../utils/temaNavidad";
+import { HeroNavidad } from "../componentes/ModuloCliente/HeroNavidad";
+const heroPrincipal = new URL('../assets/imagenes/navidadHero.png', import.meta.url).href
+const heroSecundaria = new URL('../assets/imagenes/canelaNavidad.png', import.meta.url).href
 
 export default function SeccionesPorSubcategoria() {
   const { grupos, cargando, error } = useProductosPorSubcategoria(12);
+
+  const navidad = esTemporadaNavidena();
+
+  const estiloTitulo = navidad
+    ? { texto: "text-[#1f4a38]", izq: "w-14 bg-[#b8923a]", der: "w-14 bg-[#b8923a]" }
+    : {
+        texto: "text-[#6F2521]",
+        izq: "w-12 bg-gradient-to-r from-transparent to-[#6F2521]",
+        der: "w-12 bg-gradient-to-l from-transparent to-[#6F2521]",
+      };
 
   //Si está cargando
   if (cargando) {
@@ -53,12 +67,17 @@ export default function SeccionesPorSubcategoria() {
   //POR DEFECTO
   return (
     <section className="mx-auto w-full max-w-screen-xl px-4 py-12 space-y-16">
+      <HeroNavidad
+      imagenPrincipal={heroPrincipal}
+      imagenSecundaria={heroSecundaria}
+  rutaBoton="#productos"
+/>
       {grupos.map(({ subcategoria, productos }, index) => (
-        <div key={subcategoria.id}>
+        <div key={subcategoria.id} id={index === 0 ? "productos" : undefined} className="scroll-mt-6">
 
         {subcategoria.visible &&((
         <div 
-          key={subcategoria.id}
+          key={subcategoria.id} 
           className="flex flex-col justify-center items-center overflow-hidden"
 
         >
@@ -66,11 +85,11 @@ export default function SeccionesPorSubcategoria() {
           {/* Header de la sección */}
           <div className="mb-8 ">
             <div className="flex items-center justify-center gap-3 mb-3">
-              <div className="h-[2px] w-12 bg-gradient-to-r from-transparent to-[#6F2521]" />
-              <h2 className="max-sm:text-xl sm:text-4xl lg:text-4xl xl:text-4xl  font-bold text-[#6F2521] ">
+              <div className={`h-[2px] ${estiloTitulo.izq}`} />
+              <h2 className={`max-sm:text-xl sm:text-4xl lg:text-4xl xl:text-4xl font-bold ${estiloTitulo.texto}`}>
                 {subcategoria.nombre}
               </h2>
-              <div className="h-[2px] w-12 bg-gradient-to-l from-transparent to-[#6F2521]" />
+              <div className={`h-[2px] ${estiloTitulo.der}`} />
             </div>
             
             {productos.length > 0 && (

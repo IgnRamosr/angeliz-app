@@ -2,9 +2,12 @@ import { Outlet } from "react-router-dom"
 import { useEffect } from "react"
 import { BarraNavegacion } from "../componentes/Navegacion/BarraNavegacion"
 import { supabase } from "../supabase/supabaseClient"
+import {esTemporadaNavidena} from "../utils/temaNavidad"
 // import { PiePagina } from "../componentes/PiePagina"
 
 export const MenuPrincipal = () => {
+
+  const navidad = esTemporadaNavidena();
 
   useEffect(() => {
     (async () => {
@@ -21,7 +24,7 @@ export const MenuPrincipal = () => {
   }, [])
 
   return (
-    <div className="flex flex-col min-h-screen">
+    <div className={`flex flex-col min-h-screen ${navidad ? "fondo-navidad" : ""}`}>
     <BarraNavegacion/>
     <main className="flex-grow">
       <Outlet/>

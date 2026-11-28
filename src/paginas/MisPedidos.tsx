@@ -58,7 +58,7 @@ const ModalImagen = ({ url, onCerrar }: { url: string; onCerrar: () => void }) =
         />
       </div>
     </div>,
-    document.body  // 👈 esto es lo clave
+    document.body 
   );
 
 // ── Botón ver imagen ─────────────────────────────────────────────────────────
@@ -217,7 +217,7 @@ export const MisPedidos = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-pink-50 via-white to-purple-50 flex items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
           <div className="inline-block animate-spin rounded-full h-12 w-12 border-4 border-pink-500 border-t-transparent" />
           <p className="mt-4 text-gray-600 font-medium">Cargando tus pedidos...</p>
@@ -228,7 +228,7 @@ export const MisPedidos = () => {
 
   if (!items.length) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-pink-50 via-white to-purple-50 flex items-center justify-center px-4">
+      <div className="min-h-screen flex items-center justify-center px-4">
         <div className="text-center max-w-md">
           <div className="bg-white rounded-full w-24 h-24 flex items-center justify-center mx-auto mb-6 shadow-lg">
             <Package className="w-12 h-12 text-pink-400" />
@@ -247,7 +247,7 @@ export const MisPedidos = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-pink-50 via-white to-purple-50 py-8 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen py-8 px-4 sm:px-6 lg:px-8">
       <div className="max-w-4xl mx-auto">
         <div className="mb-8">
           <h1 className="text-3xl sm:text-4xl font-bold text-gray-800 mb-2 flex items-center gap-3">
