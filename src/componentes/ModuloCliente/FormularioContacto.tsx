@@ -1,6 +1,8 @@
     import { useState, type ChangeEvent, useImperativeHandle, forwardRef } from 'react';
     import { User, Mail, Phone, Lock, UserPlus } from 'lucide-react';
     import type { datosFormContacto } from '../../assets/types-interfaces/interfaces';
+    import { esTemporadaNavidena } from '../../utils/temaNavidad';
+
 
     interface FormErrors {
     [key: string]: string;
@@ -20,6 +22,15 @@
         crearCuenta: false,
         password: ''
     });
+
+    const navidad = esTemporadaNavidena();
+
+    const claseInput = (error?: string) =>
+  `w-full pl-10 pr-4 border focus:outline-none focus:ring-1 transition-all text-sm ${
+    navidad
+      ? "py-3 rounded-xl focus:ring-[#6E2424]"
+      : "py-2.5 rounded-lg focus:ring-[#C9A742]"
+  } ${error ? "border-red-400" : navidad ? "border-[#E5D5DA]" : "border-gray-300"}`;
 
     const [errors, setErrors] = useState<FormErrors>({});
 
@@ -86,9 +97,7 @@
                     name="nombre"
                     value={datosFormContacto.nombre}
                     onChange={handleChange}
-                    className={`w-full pl-10 pr-4 py-2.5 border rounded-lg focus:outline-none focus:ring-1 focus:ring-[#C9A742] transition-all text-sm ${
-                    errors.nombre ? 'border-red-400' : 'border-gray-300'
-                    }`}
+                    className={claseInput(errors.nombre)}
                     placeholder="Ingresa tu nombre"
                 />
                 </div>
@@ -108,9 +117,7 @@
                     name="apellido"
                     value={datosFormContacto.apellido}
                     onChange={handleChange}
-                    className={`w-full pl-10 pr-4 py-2.5 border rounded-lg focus:outline-none focus:ring-1 focus:ring-[#C9A742] transition-all text-sm ${
-                    errors.apellido ? 'border-red-400' : 'border-gray-300'
-                    }`}
+                    className={claseInput(errors.apellido)}
                     placeholder="Ingresa tu apellido"
                 />
                 </div>
@@ -133,9 +140,7 @@
                     name="telefono"
                     value={datosFormContacto.telefono}
                     onChange={handleChange}
-                    className={`w-full pl-10 pr-4 py-2.5 border rounded-lg focus:outline-none focus:ring-1 focus:ring-[#C9A742] transition-all text-sm ${
-                    errors.telefono ? 'border-red-400' : 'border-gray-300'
-                    }`}
+                    className={claseInput(errors.telefono)}
                     placeholder="+56 9 1234 5678"
                 />
                 </div>
@@ -155,9 +160,7 @@
                     name="email"
                     value={datosFormContacto.email}
                     onChange={handleChange}
-                    className={`w-full pl-10 pr-4 py-2.5 border rounded-lg focus:outline-none focus:ring-1 focus:ring-[#C9A742] transition-all text-sm ${
-                    errors.email ? 'border-red-400' : 'border-gray-300'
-                    }`}
+                    className={claseInput(errors.email)}
                     placeholder="tu@email.com"
                 />
                 </div>
@@ -170,7 +173,7 @@
 
 
             {/* Crear Cuenta Checkbox */}
-            <div className="bg-pink-50 p-4 rounded-lg">
+            <div className={`p-4 ${navidad ? "bg-[#FFEFF3] rounded-xl" : "bg-pink-50 rounded-lg"}`}>
             <label className="flex items-start cursor-pointer">
                 <input
                 type="checkbox"
@@ -199,9 +202,7 @@
                     name="password"
                     value={datosFormContacto.password}
                     onChange={handleChange}
-                    className={`w-full pl-10 pr-4 py-2.5 border rounded-lg focus:outline-none focus:ring-1 focus:ring-[#C9A742] transition-all text-sm ${
-                    errors.password ? 'border-red-400' : 'border-gray-300'
-                    }`}
+                    className={claseInput(errors.password)}
                     placeholder="Mínimo 6 caracteres"
                 />
                 </div>

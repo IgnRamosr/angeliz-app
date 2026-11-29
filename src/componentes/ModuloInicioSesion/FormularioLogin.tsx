@@ -7,9 +7,14 @@ const logo = new URL('../../assets/imagenes/logo.png', import.meta.url).href
 import { useValidation } from "../../hooks/useValidation"
 import { toast } from "react-toastify"
 
+import { GuirnaldaLuces } from "../Navegacion/GuirnaldaLuces"
+import { esTemporadaNavidena } from "../../utils/temaNavidad"
+
 
 
 export const FormularioLogin = () => {
+
+  const navidad = esTemporadaNavidena();
 
   toast.clearWaitingQueue();
 
@@ -52,7 +57,13 @@ export const FormularioLogin = () => {
   }
 
   return (
-    <div className="relative min-h-screen w-full bg-white p-6 pt-4 rounded-xl shadow-lg">
+    <div className={`relative min-h-screen w-full p-6 pt-4 rounded-xl shadow-lg ${navidad ? "fondo-navidad" : "bg-white"}`}>
+
+      {navidad && (
+        <div className="absolute top-0 left-0 w-full pointer-events-none">
+          <GuirnaldaLuces className="bg-transparent" />
+        </div>
+      )}
 
       <img src={logo} alt="Logo" className="absolute top-25 left-1/2 -translate-x-1/2  w-80 pointer-events-none" />
 
@@ -63,8 +74,14 @@ export const FormularioLogin = () => {
         <CampoInput label={"Contraseña"} type={"password"} id={"contraseña"} value={credenciales.contraseña} onChange={actualizarCambiosFormulario} error={errores.contraseña}/>
 
         <div className="flex flex-col">
-          <button type="submit" className="max-sm:mt-28 sm:mt-20 md:mt-64 custom-mt bg-[#FF6E9D] hover:bg-[#C9A742] text-[#f8f8f8] hover:text-white transition-all cursor-pointer font-medium px-4 py-2 mb-5 rounded-full">Ingresar</button>
-          <Link to={"/registro"} className="text-center text-[#FF6E9D] hover:text-[#C9A742] transform-all">¿No tienes una cuenta? Registrate aquí</Link>
+          <button type="submit" className={`max-sm:mt-28 sm:mt-20 md:mt-64 custom-mt ${
+            navidad
+              ? "bg-[#1f4a38] hover:bg-[#C9A742] text-[#fffaf3] hover:text-white"
+              : "bg-[#FF6E9D] hover:bg-[#C9A742] text-[#f8f8f8] hover:text-white"
+          } transition-all cursor-pointer font-medium px-4 py-2 mb-5 rounded-full`}>Ingresar</button>
+          <Link to={"/registro"} className={`text-center transform-all ${
+              navidad ? "text-[#b0305e] hover:text-[#C9A742]" : "text-[#FF6E9D] hover:text-[#C9A742]"
+            }`}>¿No tienes una cuenta? Registrate aquí</Link>
         </div>
 
       </form>

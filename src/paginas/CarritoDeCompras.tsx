@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import {useCartFunctions} from "../hooks/useCartFunctions"
+import { useCartFunctions } from "../hooks/useCartFunctions"
 import type { CarritoItem, UID, DatosEntregaDelivery } from "../assets/types-interfaces/types";
 import { useNavigate } from "react-router-dom";
 import { useCart } from "../componentes/Navegacion/useCart";
@@ -7,13 +7,16 @@ import { generaSolicitud } from "../hooks/useCheckoutFunction";
 import { toast } from "react-toastify";
 import { Cake, Edit3, ShoppingBag, Trash2, Users, Stars, ChevronDown, ChevronUp, Package } from "lucide-react";
 import { useRef } from "react";
-import  FormularioContacto, {type FormularioContactoRef}  from "../componentes/ModuloCliente/FormularioContacto";
+import FormularioContacto, { type FormularioContactoRef } from "../componentes/ModuloCliente/FormularioContacto";
 import { supabase } from "../supabase/supabaseClient";
-import type { datosFormContacto, FormularioDireccionEntregaRef} from '../assets/types-interfaces/interfaces';
-import { eliminarImagenReferenciaSupabase, importarImagenReferenciaPorRuta  } from "../hooks/useUploadImageSupabase";
+import type { datosFormContacto, FormularioDireccionEntregaRef } from '../assets/types-interfaces/interfaces';
+import { eliminarImagenReferenciaSupabase, importarImagenReferenciaPorRuta } from "../hooks/useUploadImageSupabase";
 import FechaEntregaPicker from "../componentes/ModuloCliente/FechaEntregaPicker";
 import { toLocalISODate } from "../utils/fechas";
-import {FormularioDireccionEntrega} from "../componentes/ModuloCliente/FormularioDireccionEntrega";
+import { FormularioDireccionEntrega } from "../componentes/ModuloCliente/FormularioDireccionEntrega";
+import { esTemporadaNavidena } from "../utils/temaNavidad";
+import { AceboNavidad } from "../componentes/ModuloCliente/AceboNavidad";
+import { ResumenPedidoNavidad } from "../componentes/ModuloCliente/ResumenPedido";
 
 
 
@@ -22,7 +25,7 @@ import {FormularioDireccionEntrega} from "../componentes/ModuloCliente/Formulari
 
 export const CarritoDeCompras = () => {
   const { listarProductosCarrito, eliminarProductoCarrito, vaciarProductosCarrito } = useCartFunctions();
-  const [ items , setItems] = useState<CarritoItem[]>([]);
+  const [items, setItems] = useState<CarritoItem[]>([]);
   const [sesion, setSession] = useState<boolean>();
   const [loading, setLoading] = useState(true);
   const [detalleAbierto, setDetalleAbierto] = useState<string | null>(null);
@@ -30,84 +33,87 @@ export const CarritoDeCompras = () => {
   const [metodoEnvio, setMetodoEnvio] = useState<string>("Retiro en domicilio");
   const [horaRetiro, setHoraRetiro] = useState<string>("");
   const [fechaEntrega, setFechaEntrega] = useState<Date | null>(null);
-  const {eliminarItem} = useCart();
+  const { eliminarItem } = useCart();
   const redirigir = useNavigate();
 
   const refContacto = useRef<FormularioContactoRef>(null);
   const refEntrega = useRef<FormularioDireccionEntregaRef>(null);
 
-  const { vaciarCarrito  } = useCart();
-  
-  
+  const { vaciarCarrito } = useCart();
 
-const manejarConfirmacion = async () => {
+  const navidad = esTemporadaNavidena();
+  const fondo = navidad
+    ? "fondo-navidad"
+    : "bg-gradient-to-br from-pink-50 via-white to-purple-50";
+
+  const manejarConfirmacion = async () => {
     if (confirmando) return;
 
     if (!fechaEntrega) {
-        toast.warning("Selecciona la fecha de entrega.");
-        return;
+      toast.warning("Selecciona la fecha de entrega.");
+      return;
     }
 
 
     if (metodoEnvio !== "Delivery" && !horaRetiro.trim()) {
-        toast.warning("Indica la hora de entrega.");
-        return;
+      toast.warning("Indica la hora de entrega.");
+      return;
     }
 
     setConfirmando(true);
     try {
-        let datos: datosFormContacto | undefined = undefined;
-        if (sesion) {
-            const res = refContacto.current?.getdatosFormContacto();
-            if (!res) {
-                setConfirmando(false);
-                return;
-            }
-            datos = res;
+      let datos: datosFormContacto | undefined = undefined;
+      if (sesion) {
+        const res = refContacto.current?.getdatosFormContacto();
+        if (!res) {
+          setConfirmando(false);
+          return;
         }
+        datos = res;
+      }
 
-        let datosEntrega: DatosEntregaDelivery | undefined = undefined;
-        if (metodoEnvio === "Delivery") {
-            const resEntrega = refEntrega.current?.getDatosEntrega();
-            if (!resEntrega) {
-                setConfirmando(false);
-                return;
-            }
-            datosEntrega = resEntrega;
+      let datosEntrega: DatosEntregaDelivery | undefined = undefined;
+      if (metodoEnvio === "Delivery") {
+        const resEntrega = refEntrega.current?.getDatosEntrega();
+        if (!resEntrega) {
+          setConfirmando(false);
+          return;
         }
+        datosEntrega = resEntrega;
+      }
 
-        const datosEnvio = {
-            metodoEnvio,
-            horaRetiro: metodoEnvio === "Delivery" ? undefined : horaRetiro,
-            fechaEntrega: toLocalISODate(fechaEntrega),
-        };
+      const datosEnvio = {
+        metodoEnvio,
+        horaRetiro: metodoEnvio === "Delivery" ? undefined : horaRetiro,
+        fechaEntrega: toLocalISODate(fechaEntrega),
+      };
 
-        await generaSolicitud(items, datos, datosEnvio, datosEntrega);
-        vaciarCarrito();
-        vaciarProductosCarrito();
-        redirigir("/solicitudExitosa");
+      await generaSolicitud(items, datos, datosEnvio, datosEntrega);
+      vaciarCarrito();
+      vaciarProductosCarrito();
+      redirigir("/solicitudExitosa");
     } catch (e) {
-        console.error(e);
-        toast.clearWaitingQueue();
-        toast.error("Ocurrió un error al generar la solicitud");
-        setConfirmando(false);
-        redirigir("/");
+      console.error(e);
+      toast.clearWaitingQueue();
+      toast.error("Ocurrió un error al generar la solicitud");
+      setConfirmando(false);
+      redirigir("/");
     }
-};
+  };
 
 
 
   useEffect(() => {
     (async () => {
-        try {
-          const sesion = await supabase.auth.getUser();
-          setSession(sesion.data.user?.is_anonymous);
-          const item = await listarProductosCarrito();
-          setItems(item);
+      try {
+        const sesion = await supabase.auth.getUser();
+        setSession(sesion.data.user?.is_anonymous);
+        const item = await listarProductosCarrito();
+        setItems(item);
       } catch (e) {
-          console.error(e);
+        console.error(e);
       } finally {
-          setLoading(false);
+        setLoading(false);
       }
     })();
   }, []);
@@ -144,7 +150,7 @@ const manejarConfirmacion = async () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-pink-50 via-white to-purple-50 flex items-center justify-center">
+      <div className={`min-h-screen ${fondo}flex items-center justify-center`}>
         <div className="text-center">
           <div className="inline-block animate-spin rounded-full h-12 w-12 border-4 border-pink-500 border-t-transparent"></div>
           <p className="mt-4 text-gray-600 font-medium">Cargando tu carrito...</p>
@@ -155,14 +161,14 @@ const manejarConfirmacion = async () => {
 
   if (!items.length) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-pink-50 via-white to-purple-50 flex items-center justify-center px-4">
+      <div className={`min-h-screen ${fondo} flex items-center justify-center px-4`}>
         <div className="text-center max-w-md">
           <div className="bg-white rounded-full w-24 h-24 flex items-center justify-center mx-auto mb-6 shadow-lg">
             <ShoppingBag className="w-12 h-12 text-pink-400" />
           </div>
           <h2 className="text-2xl font-bold text-gray-800 mb-2">Tu carrito está vacío</h2>
           <p className="text-gray-600 mb-6">¡Agrega deliciosas tortas y galletas para comenzar!</p>
-          <button onClick={() => {redirigir("/")}} className="bg-gradient-to-r from-pink-500 to-purple-500 text-white px-8 py-3 rounded-full font-semibold hover:shadow-lg hover:cursor-pointer transition-all duration-300 transform hover:-translate-y-1">
+          <button onClick={() => { redirigir("/") }} className="bg-gradient-to-r from-pink-500 to-purple-500 text-white px-8 py-3 rounded-full font-semibold hover:shadow-lg hover:cursor-pointer transition-all duration-300 transform hover:-translate-y-1">
             Explorar Productos
           </button>
         </div>
@@ -171,8 +177,8 @@ const manejarConfirmacion = async () => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-pink-50 via-white to-purple-50 py-8 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-5xl mx-auto">
+    <div className={`min-h-screen ${fondo} py-8 px-4 sm:px-6 lg:px-8`}>
+      <div className={`${navidad ? "max-w-6xl" : "max-w-5xl"} mx-auto`}>
         {/* Header */}
         <div className="mb-8">
           <h1 className="text-3xl sm:text-4xl font-bold text-gray-800 mb-2 flex items-center gap-3">
@@ -181,186 +187,212 @@ const manejarConfirmacion = async () => {
           </h1>
           <p className="text-gray-600">{items.length} {items.length === 1 ? 'producto' : 'productos'} en tu carrito</p>
         </div>
-
-        {/* Lista de Items */}
-        <div className="space-y-4 mb-6">
-          {items.map(item => (
-            <div key={item.uid} className="bg-white rounded-2xl shadow-md hover:shadow-xl transition-shadow duration-300 overflow-hidden">
-              <div className="flex flex-col md:flex-row gap-4 p-4 sm:p-6">
-                {/* Imagen */}
-                <div className="w-full md:w-48 h-48 md:h-40 flex-shrink-0">
-                  <img 
-                    src={item.imagen_url} 
-                    alt={item.nombre_producto}
-                    className="w-full h-full object-cover rounded-xl"
-                  />
-                </div>
-
-                {/* Contenido */}
-                <div className="flex-1 flex flex-col justify-between">
-                  <div>
-                    <h3 className="text-xl sm:text-2xl font-bold text-gray-800 mb-3 flex items-center gap-2">
-                      <Cake className="w-5 h-5 text-[#C9A742]" />
-                      {item.nombre_producto}
-                    </h3>
-                    
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm text-gray-600">
-
-                        {/* Campos torta y minicake */}
-                        {(item.tipo_formulario === 'torta' || item.tipo_formulario === 'minicake') && (
-                            <div className="flex items-center gap-2">
-                                <Cake className="w-4 h-4 text-[#f57fa6]" />
-                                <span><strong>Sabor:</strong> {item.sabor_nombre}</span>
-                            </div>
-                        )}
-
-                        {/* Personas — solo torta */}
-                        {item.tipo_formulario === 'torta' && (
-                            <div className="flex items-center gap-2">
-                                <Users className="w-4 h-4 text-[#f57fa6]" />
-                                <span>
-                                    <strong>Personas:</strong> {item.tamano} {item.tamano === 1 ? 'persona' : 'personas'}
-                                </span>
-                            </div>
-                        )}
-
-                        {/* Cantidad — solo galletas */}
-                        {item.tipo_formulario === 'galletas' && (
-                            <div className="flex items-center gap-2">
-                                <Package className="w-4 h-4 text-[#f57fa6]" />
-                                <span><strong>Cantidad:</strong> {item.cantidad}</span>
-                            </div>
-                        )}
-
-
-                        {/* Nombre/edad — solo torta */}
-                        {item.tipo_formulario === 'torta' && (
-                            <div className="flex items-center gap-2">
-                                <Stars className="w-4 h-4 text-[#f57fa6]" />
-                                <span><strong>Agrega nombre y/o edad:</strong> {item.agregaNombreEdad == null ? "—" : item.agregaNombreEdad ? "Sí" : "No"}</span>
-                            </div>
-                        )}
-
+        <div className={navidad ? "lg:grid lg:grid-cols-[1fr_350px] lg:gap-8 lg:items-start" : ""}>
+          <div className="min-w-0">
+            {/* Lista de Items */}
+            <div className="space-y-4 mb-6">
+              {items.map(item => (
+                <div key={item.uid} className="bg-white rounded-2xl shadow-md hover:shadow-xl transition-shadow duration-300">
+                  <div className="flex flex-col md:flex-row gap-4 p-4 sm:p-6">
+                    {/* Imagen */}
+                    <div className="relative w-full md:w-48 h-48 md:h-40 flex-shrink-0">
+                      {navidad && (
+                        <AceboNavidad className="absolute -top-4 -left-3.5 z-10 pointer-events-none" />
+                      )}
+                      <img
+                        src={item.imagen_url}
+                        alt={item.nombre_producto}
+                        className="w-full h-full object-cover rounded-xl"
+                      />
                     </div>
 
-                    {/* Sección expandible de detalle — solo si contiene 'crea' o 'minicake' */}
-                    {(item.nombre_producto.toLocaleLowerCase().includes('crea') || item.nombre_producto.toLocaleLowerCase().includes('minicake')) && (
-                        <div className="mt-3">
+                    {/* Contenido */}
+                    <div className="flex-1 flex flex-col justify-between">
+                      <div>
+                        <h3 className="text-xl sm:text-2xl font-bold text-gray-800 mb-3 flex items-center gap-2">
+                          <Cake className="w-5 h-5 text-[#C9A742]" />
+                          {item.nombre_producto}
+                        </h3>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm text-gray-600">
+
+                          {/* Campos torta y minicake */}
+                          {(item.tipo_formulario === 'torta' || item.tipo_formulario === 'minicake') && (
+                            <div className="flex items-center gap-2">
+                              <Cake className="w-4 h-4 text-[#f57fa6]" />
+                              <span><strong>Sabor:</strong> {item.sabor_nombre}</span>
+                            </div>
+                          )}
+
+                          {/* Personas — solo torta */}
+                          {item.tipo_formulario === 'torta' && (
+                            <div className="flex items-center gap-2">
+                              <Users className="w-4 h-4 text-[#f57fa6]" />
+                              <span>
+                                <strong>Personas:</strong> {item.tamano} {item.tamano === 1 ? 'persona' : 'personas'}
+                              </span>
+                            </div>
+                          )}
+
+                          {/* Cantidad — solo galletas */}
+                          {item.tipo_formulario === 'galletas' && (
+                            <div className="flex items-center gap-2">
+                              <Package className="w-4 h-4 text-[#f57fa6]" />
+                              <span><strong>Cantidad:</strong> {item.cantidad}</span>
+                            </div>
+                          )}
+
+
+                          {/* Nombre/edad — solo torta */}
+                          {item.tipo_formulario === 'torta' && (
+                            <div className="flex items-center gap-2">
+                              <Stars className="w-4 h-4 text-[#f57fa6]" />
+                              <span><strong>Agrega nombre y/o edad:</strong> {item.agregaNombreEdad == null ? "—" : item.agregaNombreEdad ? "Sí" : "No"}</span>
+                            </div>
+                          )}
+
+                        </div>
+
+                        {/* Sección expandible de detalle — solo si contiene 'crea' o 'minicake' */}
+                        {(item.nombre_producto.toLocaleLowerCase().includes('crea') || item.nombre_producto.toLocaleLowerCase().includes('minicake')) && (
+                          <div className="mt-3">
                             <button
-                                onClick={() => setDetalleAbierto(detalleAbierto === item.uid ? null : item.uid)}
-                                className="flex items-center gap-1 text-sm font-semibold text-pink-500 hover:text-pink-700 transition-colors"
+                              onClick={() => setDetalleAbierto(detalleAbierto === item.uid ? null : item.uid)}
+                              className="flex items-center gap-1 text-sm font-semibold text-pink-500 hover:text-pink-700 transition-colors"
                             >
-                                {detalleAbierto === item.uid ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                                {detalleAbierto === item.uid ? 'Ocultar detalle' : 'Ver detalle del pedido'}
+                              {detalleAbierto === item.uid ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                              {detalleAbierto === item.uid ? 'Ocultar detalle' : 'Ver detalle del pedido'}
                             </button>
 
                             {detalleAbierto === item.uid && (
-                                <div className="mt-3 p-4 bg-pink-50 border border-pink-100 rounded-xl space-y-3">
-                                    {item.detalle && (
-                                        <div>
-                                            <p className="text-xs font-semibold text-gray-500 uppercase mb-1">Detalle</p>
-                                            <p className="text-sm text-gray-700">{item.detalle}</p>
-                                        </div>
-                                    )}
-                                    {item.ruta_imagen_referencia && (
-                                        <div>
-                                            <p className="text-xs font-semibold text-gray-500 uppercase mb-2">Imagen de referencia</p>
-                                            <img
-                                                src={importarImagenReferenciaPorRuta(item.ruta_imagen_referencia, item.tipo_formulario)}
-                                                alt="Imagen de referencia"
-                                                className="w-40 h-40 object-cover rounded-lg border border-pink-200"
-                                            />
-                                        </div>
-                                    )}
-                                    {!item.detalle && !item.ruta_imagen_referencia && (
-                                        <p className="text-sm text-gray-400">No se agregó detalle ni imagen de referencia.</p>
-                                    )}
-                                </div>
+                              <div className="mt-3 p-4 bg-pink-50 border border-pink-100 rounded-xl space-y-3">
+                                {item.detalle && (
+                                  <div>
+                                    <p className="text-xs font-semibold text-gray-500 uppercase mb-1">Detalle</p>
+                                    <p className="text-sm text-gray-700">{item.detalle}</p>
+                                  </div>
+                                )}
+                                {item.ruta_imagen_referencia && (
+                                  <div>
+                                    <p className="text-xs font-semibold text-gray-500 uppercase mb-2">Imagen de referencia</p>
+                                    <img
+                                      src={importarImagenReferenciaPorRuta(item.ruta_imagen_referencia, item.tipo_formulario)}
+                                      alt="Imagen de referencia"
+                                      className="w-40 h-40 object-cover rounded-lg border border-pink-200"
+                                    />
+                                  </div>
+                                )}
+                                {!item.detalle && !item.ruta_imagen_referencia && (
+                                  <p className="text-sm text-gray-400">No se agregó detalle ni imagen de referencia.</p>
+                                )}
+                              </div>
                             )}
-                        </div>
-                    )}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Botones */}
+                      <div className="flex flex-wrap gap-2 mt-4">
+                        <button
+                          onClick={() => editarItem(item)}
+                          className="flex-1 sm:flex-none bg-[#C9A742] hover:bg-[#6F2521] text-white px-4 py-2 rounded-lg font-medium hover:shadow-md hover:cursor-pointer transition-all duration-300 flex items-center justify-center gap-2 text-sm"
+                        >
+                          <Edit3 className="w-4 h-4" />
+                          Actualizar
+                        </button>
+
+                        <button
+                          onClick={() => eliminarItemCarrito(item.uid)}
+                          className="flex-1 sm:flex-none bg-[#C9A742] hover:bg-[#6F2521] text-white px-4 py-2 rounded-lg font-medium hover:shadow-md hover:cursor-pointer transition-all duration-300 flex items-center justify-center gap-2 text-sm"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                          Eliminar
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="bg-white rounded-2xl shadow-md p-4 sm:p-6 mb-6">
+              <h3 className="text-lg sm:text-xl font-bold text-gray-800 mb-4">
+                Datos de entrega del pedido
+              </h3>
+
+              <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr] lg:items-start">
+                <div className="space-y-2">
+                  <label className="block text-sm font-semibold text-gray-700">Fecha de entrega</label>
+                  <FechaEntregaPicker value={fechaEntrega} onChange={setFechaEntrega} minDaysFromToday={1} />
+                </div>
+
+                <div className="space-y-5">
+                  <div className="space-y-2">
+                    <label className="block text-sm font-semibold text-gray-700">Método de envío</label>
+                    <select
+                      value={metodoEnvio}
+                      onChange={(e) => setMetodoEnvio(e.target.value)}
+                      className="w-full px-4 py-3 rounded-lg border border-gray-300 bg-white focus:ring-2 focus:ring-[#f57fa6] focus:border-transparent transition-all outline-none"
+                    >
+                      <option value="Retiro en domicilio">Retiro en domicilio</option>
+                      <option value="UberFlash">UberFlash</option>
+                      <option value="Metro cerro blanco">Metro Cerro Blanco</option>
+                      <option value="Delivery">Delivery</option>
+                    </select>
                   </div>
 
-                  {/* Botones */}
-                  <div className="flex flex-wrap gap-2 mt-4">
-                    <button 
-                      onClick={() => editarItem(item)}
-                      className="flex-1 sm:flex-none bg-[#C9A742] hover:bg-[#6F2521] text-white px-4 py-2 rounded-lg font-medium hover:shadow-md hover:cursor-pointer transition-all duration-300 flex items-center justify-center gap-2 text-sm"
-                    >
-                      <Edit3 className="w-4 h-4" />
-                      Actualizar
-                    </button>
-                    
-                    <button 
-                      onClick={() => eliminarItemCarrito(item.uid)}
-                      className="flex-1 sm:flex-none bg-[#C9A742] hover:bg-[#6F2521] text-white px-4 py-2 rounded-lg font-medium hover:shadow-md hover:cursor-pointer transition-all duration-300 flex items-center justify-center gap-2 text-sm"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                      Eliminar
-                    </button>
-                  </div>
+                  {metodoEnvio !== "Delivery" && (
+                    <div className="space-y-2">
+                      <label className="block text-sm font-semibold text-gray-700">Hora de entrega</label>
+                      <input
+                        type="time"
+                        value={horaRetiro}
+                        onChange={(e) => setHoraRetiro(e.target.value)}
+                        required
+                        className="w-full px-4 py-3 rounded-lg border border-gray-300 bg-white focus:ring-2 focus:ring-[#f57fa6] focus:border-transparent transition-all outline-none"
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
-          ))}
-        </div>
 
-        <div className="bg-white rounded-2xl shadow-md p-4 sm:p-6 mb-6 space-y-4">
-          <h3 className="text-lg font-bold text-gray-800">Datos de entrega del pedido</h3>
+            {metodoEnvio === "Delivery" && (
+              <FormularioDireccionEntrega ref={refEntrega} />
+            )}
 
-          <div className="space-y-2">
-            <label className="block text-sm font-semibold text-gray-700">Fecha de entrega</label>
-            <FechaEntregaPicker value={fechaEntrega} onChange={setFechaEntrega} minDaysFromToday={1} />
+            {sesion && (
+              <FormularioContacto ref={refContacto} />
+            )}
           </div>
 
-          <div className="space-y-2">
-            <label className="block text-sm font-semibold text-gray-700">Método de envío</label>
-            <select
-              value={metodoEnvio}
-              onChange={(e) => setMetodoEnvio(e.target.value)}
-              className="w-full px-4 py-3 rounded-lg border border-gray-300 bg-white focus:ring-2 focus:ring-[#f57fa6] focus:border-transparent transition-all outline-none"
-            >
-              <option value="Retiro en domicilio">Retiro en domicilio</option>
-              <option value="UberFlash">UberFlash</option>
-              <option value="Metro cerro blanco">Metro Cerro Blanco</option>
-              <option value="Delivery">Delivery</option>
-            </select>
-          </div>
 
-          {metodoEnvio !== "Delivery" && (
-            <div className="space-y-2">
-              <label className="block text-sm font-semibold text-gray-700">Hora de entrega</label>
-              <input
-                type="time"
-                value={horaRetiro}
-                onChange={(e) => setHoraRetiro(e.target.value)}
-                required
-                className="w-full px-4 py-3 rounded-lg border border-gray-300 bg-white focus:ring-2 focus:ring-[#f57fa6] focus:border-transparent transition-all outline-none"
+          {navidad ? (
+            <aside className="mt-2 lg:mt-0 lg:sticky lg:top-6">
+              <ResumenPedidoNavidad
+                items={items}
+                fechaEntrega={fechaEntrega}
+                metodoEnvio={metodoEnvio}
+                horaRetiro={horaRetiro}
+                confirmando={confirmando}
+                onConfirmar={manejarConfirmacion}
               />
+            </aside>
+          ) : (
+            /* Botón de Confirmación */
+            <div className="sticky bottom-4 bg-white rounded-2xl shadow-2xl p-4 sm:p-6">
+              <button
+                onClick={manejarConfirmacion}
+                disabled={confirmando}
+                className="w-full bg-[#6F2521] hover:bg-[#C9A742] text-white py-4 rounded-xl font-bold text-lg hover:shadow-2xl transition-all duration-300 hover:cursor-pointer transform hover:-translate-y-1 hover:scale-[1.02] disabled:opacity-70 disabled:cursor-not-allowed disabled:hover:scale-100 disabled:hover:translate-y-0"
+              >
+                {confirmando ? "Confirmando pedido..." : "Confirmar Pedido"}
+              </button>
+              <p className="text-center text-xs text-gray-500 mt-3">
+                Al confirmar, enviarás tu solicitud de pedido
+              </p>
             </div>
           )}
-        </div>
-
-        {metodoEnvio === "Delivery" && (
-          <FormularioDireccionEntrega ref={refEntrega} />
-        )}
-
-        {sesion &&(
-          <FormularioContacto ref={refContacto}/>
-        )}
-
-        {/* Botón de Confirmación */}
-        <div className="sticky bottom-4 bg-white rounded-2xl shadow-2xl p-4 sm:p-6">
-          <button
-              onClick={manejarConfirmacion}
-              disabled={confirmando}
-              className="w-full bg-[#6F2521] hover:bg-[#C9A742] text-white py-4 rounded-xl font-bold text-lg hover:shadow-2xl transition-all duration-300 hover:cursor-pointer transform hover:-translate-y-1 hover:scale-[1.02] disabled:opacity-70 disabled:cursor-not-allowed disabled:hover:scale-100 disabled:hover:translate-y-0"
-          >
-              {confirmando ? "Confirmando pedido..." : "Confirmar Pedido"}
-          </button>
-          <p className="text-center text-xs text-gray-500 mt-3">
-            Al confirmar, enviarás tu solicitud de pedido
-          </p>
         </div>
       </div>
     </div>

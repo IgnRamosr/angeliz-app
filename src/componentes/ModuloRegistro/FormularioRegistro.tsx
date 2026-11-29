@@ -15,9 +15,14 @@ import { useValidation } from "../../hooks/useValidation"
 import { InputTelefono } from "../ModuloRegistro/InputTelefono"
 import { supabase } from "../../supabase/supabaseClient"
 
+import { GuirnaldaLuces } from "../Navegacion/GuirnaldaLuces"
+import { esTemporadaNavidena } from "../../utils/temaNavidad"
+
 
 
 export const FormularioRegistro = () => {
+
+  const navidad = esTemporadaNavidena();
 
     toast.clearWaitingQueue();
 
@@ -98,7 +103,13 @@ const enviarFormulario = async (e: React.FormEvent) => {
 };
 
 return (
-    <div className="relative w-full h-full bg-white p-6 pt-4 rounded-xl shadow-lg">
+    <div className={`relative w-full h-full p-6 pt-4 rounded-xl shadow-lg ${navidad ? "fondo-navidad" : "bg-white"}`}>
+
+    {navidad && (
+      <div className="absolute top-0 left-0 w-full pointer-events-none">
+        <GuirnaldaLuces className="bg-transparent" />
+      </div>
+    )}
 
     <img src={logo} alt="Logo" className="absolute top-15 left-1/2 -translate-x-1/2  w-80 pointer-events-none" />
 
@@ -115,7 +126,11 @@ return (
         <CampoInput label={"Contraseña"} type={"password"} id={"contraseña"} value={datosFormulario.contraseña} onChange={actualizarCambiosFormulario} error={errores.contraseña} min={1} max={10}/>
 
         <div className="flex flex-col">
-        <button type="submit" className=" bg-[#FF6E9D] hover:bg-[#C9A742] text-[#f8f8f8] hover:text-white transition-all cursor-pointer font-medium  mb-5 rounded-full px-4 py-2 sm:mt-20 md:mt-8 max-sm:mt-20">Registrarme</button>
+        <button type="submit" className={`${
+        navidad
+          ? "bg-[#1f4a38] hover:bg-[#C9A742] text-[#fffaf3] hover:text-white"
+          : "bg-[#FF6E9D] hover:bg-[#C9A742] text-[#f8f8f8] hover:text-white"
+          } transition-all cursor-pointer font-medium mb-5 rounded-full px-4 py-2 sm:mt-20 md:mt-8 max-sm:mt-20`}>Registrarme</button>
         <Link to={"/inicio"} className="text-center text-[#FF6E9D] hover:text-[#C9A742] transform-all">¿Ya tienes una cuenta? inicia sesión aquí</Link>
         </div>
 

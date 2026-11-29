@@ -4,6 +4,7 @@ import "react-day-picker/dist/style.css";
 import { useMemo } from "react";
 import { useDiasBloqueados } from "../../hooks/useDisponibility";
 import type { Era, FormatLongFnOptions, LocaleDayPeriod, LocalizeFnOptions, Quarter } from "date-fns";
+import { esTemporadaNavidena } from "../../utils/temaNavidad";
 
 type Props = {
   value?: Date | null;
@@ -13,6 +14,8 @@ type Props = {
 
 export default function FechaEntregaPicker({ value, onChange, minDaysFromToday = 0 }: Props) {
   const { estaBloqueado } = useDiasBloqueados();
+
+  const navidad = esTemporadaNavidena();
 
   const today = useMemo(() => {
     const d = new Date();
@@ -35,8 +38,10 @@ export default function FechaEntregaPicker({ value, onChange, minDaysFromToday =
   const diasSemana = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 
   return (
-    <div className="bg-gradient-to-br from-pink-50 to-purple-50 rounded-xl border border-pink-200 overflow-hidden">
-      <style>{`
+    <div className={`rounded-xl border overflow-hidden ${navidad
+      ? "bg-[#FDF3F7] border-[#F6C9D8]"
+      : "bg-gradient-to-br from-pink-50 to-purple-50 border-pink-200"
+      }`}>      <style>{`
         .fecha-picker-custom {
           width: 100%;
         }
@@ -294,10 +299,36 @@ export default function FechaEntregaPicker({ value, onChange, minDaysFromToday =
           width: 100%;
         }
       `}</style>
-      
+
+      {navidad && (
+        <style>{`
+    .fecha-picker-custom .rdp { --rdp-accent-color: #6E2424; --rdp-background-color: #F6C9D8; }
+    .fecha-picker-custom .rdp-caption_label { color: #6E2424; }
+    .fecha-picker-custom .rdp-head_cell { color: #4B5563; }
+    .fecha-picker-custom .rdp-dropdown { color: #6E2424; border-color: #F6C9D8; }
+    .fecha-picker-custom .rdp-nav_button { border-color: #F6C9D8; }
+    .fecha-picker-custom .rdp-nav_button svg { color: #6E2424; }
+    .fecha-picker-custom .rdp-nav_button:hover:not(:disabled) { background: #6E2424; border-color: #6E2424; }
+    .fecha-picker-custom .rdp-button:hover:not(.rdp-day_selected):not(.rdp-day_disabled) {
+      background: #FDE4EC; border-color: #F6C9D8; box-shadow: none; transform: none;
+    }
+    .fecha-picker-custom .rdp-day_selected {
+      background: #6E2424 !important; box-shadow: 0 0 0 3px #F6C9D8 !important; transform: none;
+    }
+    .fecha-picker-custom .rdp-day_today:not(.rdp-day_selected) {
+      background: transparent; color: #1F4A3A; border: 2px solid #1F4A3A; box-shadow: none;
+    }
+    .fecha-picker-custom .rdp-day_disabled {
+      background: none !important; color: #6B7280 !important; opacity: 1;
+    }
+    .fecha-picker-custom .rdp-day_disabled::after { content: none; }
+  `}</style>
+      )}
+
       {/* Mostrar fecha seleccionada */}
       {value && (
-        <div className="px-4 py-3 bg-gradient-to-r from-pink-500 to-purple-600 text-white">
+        <div className={`px-4 py-3 text-white ${navidad ? "bg-[#6E2424]" : "bg-gradient-to-r from-pink-500 to-purple-600"
+          }`}>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -306,11 +337,11 @@ export default function FechaEntregaPicker({ value, onChange, minDaysFromToday =
               <div className="min-w-0">
                 <p className="text-xs opacity-90">Fecha seleccionada</p>
                 <p className="font-semibold text-sm sm:text-base truncate">
-                  {value.toLocaleDateString('es-ES', { 
-                    weekday: 'long', 
-                    year: 'numeric', 
-                    month: 'long', 
-                    day: 'numeric' 
+                  {value.toLocaleDateString('es-ES', {
+                    weekday: 'long',
+                    year: 'numeric',
+                    month: 'long',
+                    day: 'numeric'
                   })}
                 </p>
               </div>

@@ -5,7 +5,12 @@ import { Loader2, AlertCircle, Sparkles } from "lucide-react";
 import { esTemporadaNavidena } from "../utils/temaNavidad";
 import { HeroNavidad } from "../componentes/ModuloCliente/HeroNavidad";
 const heroPrincipal = new URL('../assets/imagenes/navidadHero.png', import.meta.url).href
-const heroSecundaria = new URL('../assets/imagenes/canelaNavidad.png', import.meta.url).href
+const santa = new URL('../assets/imagenes/canelaNavidad.png', import.meta.url).href
+const reno = new URL('../assets/imagenes/canelaReno1.png', import.meta.url).href
+const duende = new URL('../assets/imagenes/canelaDuende.png', import.meta.url).href
+const reno2 = new URL('../assets/imagenes/canelaReno2.png', import.meta.url).href
+
+
 
 export default function SeccionesPorSubcategoria() {
   const { grupos, cargando, error } = useProductosPorSubcategoria(12);
@@ -15,10 +20,10 @@ export default function SeccionesPorSubcategoria() {
   const estiloTitulo = navidad
     ? { texto: "text-[#1f4a38]", izq: "w-14 bg-[#b8923a]", der: "w-14 bg-[#b8923a]" }
     : {
-        texto: "text-[#6F2521]",
-        izq: "w-12 bg-gradient-to-r from-transparent to-[#6F2521]",
-        der: "w-12 bg-gradient-to-l from-transparent to-[#6F2521]",
-      };
+      texto: "text-[#6F2521]",
+      izq: "w-12 bg-gradient-to-r from-transparent to-[#6F2521]",
+      der: "w-12 bg-gradient-to-l from-transparent to-[#6F2521]",
+    };
 
   //Si está cargando
   if (cargando) {
@@ -68,73 +73,78 @@ export default function SeccionesPorSubcategoria() {
   return (
     <section className="mx-auto w-full max-w-screen-xl px-4 py-12 space-y-16">
       <HeroNavidad
-      imagenPrincipal={heroPrincipal}
-      imagenSecundaria={heroSecundaria}
-  rutaBoton="#productos"
-/>
+        imagenPrincipal={heroPrincipal}
+        esferas={[
+          { alt: "Reno", src: reno },
+          { alt: "Santa", src: santa },
+          { alt: "Reno", src: reno2 },
+          { alt: "Duende", src: duende },
+        ]}
+        rutaBoton="#productos"
+      />
       {grupos.map(({ subcategoria, productos }, index) => (
         <div key={subcategoria.id} id={index === 0 ? "productos" : undefined} className="scroll-mt-6">
 
-        {subcategoria.visible &&((
-        <div 
-          key={subcategoria.id} 
-          className="flex flex-col justify-center items-center overflow-hidden"
+          {subcategoria.visible && ((
+            <div
+              key={subcategoria.id}
+              className="flex flex-col justify-center items-center overflow-hidden"
 
-        >
+            >
 
-          {/* Header de la sección */}
-          <div className="mb-8 ">
-            <div className="flex items-center justify-center gap-3 mb-3">
-              <div className={`h-[2px] ${estiloTitulo.izq}`} />
-              <h2 className={`max-sm:text-xl sm:text-4xl lg:text-4xl xl:text-4xl font-bold ${estiloTitulo.texto}`}>
-                {subcategoria.nombre}
-              </h2>
-              <div className={`h-[2px] ${estiloTitulo.der}`} />
+              {/* Header de la sección */}
+              <div className="mb-8 ">
+                <div className="flex items-center justify-center gap-3 mb-3">
+                  <div className={`h-[2px] ${estiloTitulo.izq}`} />
+                  <h2 className={`max-sm:text-xl sm:text-4xl lg:text-4xl xl:text-4xl font-bold ${estiloTitulo.texto}`}>
+                    {subcategoria.nombre}
+                  </h2>
+                  <div className={`h-[2px] ${estiloTitulo.der}`} />
+                </div>
+
+                {productos.length > 0 && (
+                  <p className="text-center text-gray-500 text-sm font-medium">
+                    {productos.length} {productos.length === 1 ? 'producto' : 'productos'} disponibles
+                  </p>
+                )}
+              </div>
+
+              {/* Carrusel de productos */}
+              {productos.length > 0 ? (
+                <CarruselHorizontal>
+                  {productos.map((p) => {
+                    const img = p.imagenes_producto?.[0]?.url;
+                    return (
+                      <div
+                        key={p.id}
+                        className="shrink-0"
+                      >
+                        <CardProducto
+                          id={p.id}
+                          nombre={p.nombre}
+                          precio={p.precio_base}
+                          imagenURL={img}
+                        />
+                      </div>
+                    );
+                  })}
+                </CarruselHorizontal>
+              ) : (
+                <div className="text-center py-12 bg-gray-50 rounded-xl border-2 border-dashed border-gray-200">
+                  <p className="text-gray-500 font-medium">
+                    No hay productos en esta categoría
+                  </p>
+                </div>
+              )}
+
+              {/* Separador decorativo */}
+              {index < grupos.length - 1 && (
+                <div className="mt-16 flex justify-center">
+                  <div className="w-32 h-[1px] bg-gradient-to-r from-transparent via-gray-300 to-transparent" />
+                </div>
+              )}
             </div>
-            
-            {productos.length > 0 && (
-              <p className="text-center text-gray-500 text-sm font-medium">
-                {productos.length} {productos.length === 1 ? 'producto' : 'productos'} disponibles
-              </p>
-            )}
-          </div>
-
-          {/* Carrusel de productos */}
-          {productos.length > 0 ? (
-            <CarruselHorizontal>
-              {productos.map((p) => {
-                const img = p.imagenes_producto?.[0]?.url;
-                return (
-                  <div 
-                    key={p.id} 
-                    className="shrink-0"
-                  >
-                    <CardProducto
-                      id={p.id}
-                      nombre={p.nombre}
-                      precio={p.precio_base}
-                      imagenURL={img}
-                    />
-                  </div>
-                );
-              })}
-            </CarruselHorizontal>
-          ) : (
-            <div className="text-center py-12 bg-gray-50 rounded-xl border-2 border-dashed border-gray-200">
-              <p className="text-gray-500 font-medium">
-                No hay productos en esta categoría
-              </p>
-            </div>
-          )}
-
-          {/* Separador decorativo */}
-          {index < grupos.length - 1 && (
-            <div className="mt-16 flex justify-center">
-              <div className="w-32 h-[1px] bg-gradient-to-r from-transparent via-gray-300 to-transparent" />
-            </div>
-          )}
-        </div>
-        ))}
+          ))}
         </div>
       ))}
     </section>

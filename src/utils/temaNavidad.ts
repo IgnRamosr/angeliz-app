@@ -1,4 +1,4 @@
-export const FECHA_LIMITE_PEDIDOS = "[FECHA LÍMITE]"
+export const FECHA_LIMITE_PEDIDOS = "23-12-2026"
 
 export const esTemporadaNavidena = (hoy: Date = new Date()): boolean => {
     if (import.meta.env.VITE_FORZAR_NAVIDAD === "true") return true

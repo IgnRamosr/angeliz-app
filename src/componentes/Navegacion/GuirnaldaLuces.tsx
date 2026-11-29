@@ -1,5 +1,7 @@
-export const GuirnaldaLuces = () => (
-    <svg width="100%" height="36" aria-hidden="true" className="block bg-[#fff0f5]">
+type Props = { className?: string }
+
+export const GuirnaldaLuces = ({ className = "bg-[#fff0f5]" }: Props) => (
+      <svg width="100%" height="36" aria-hidden="true" className={`block ${className}`}>
         <defs>
         <pattern id="guirnalda-luces" width="80" height="36" patternUnits="userSpaceOnUse">
             <path d="M0 6Q40 30 80 6" fill="none" stroke="#1f4a38" strokeWidth="2" />
