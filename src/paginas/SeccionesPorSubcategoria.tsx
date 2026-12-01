@@ -4,12 +4,11 @@ import { CardProducto } from "../componentes/ModuloCliente/CardProducto";
 import { Loader2, AlertCircle, Sparkles } from "lucide-react";
 import { esTemporadaNavidena } from "../utils/temaNavidad";
 import { HeroNavidad } from "../componentes/ModuloCliente/HeroNavidad";
-const heroPrincipal = new URL('../assets/imagenes/navidadHero.png', import.meta.url).href
-const santa = new URL('../assets/imagenes/canelaNavidad.png', import.meta.url).href
-const reno = new URL('../assets/imagenes/canelaReno1.png', import.meta.url).href
-const duende = new URL('../assets/imagenes/canelaDuende.png', import.meta.url).href
-const reno2 = new URL('../assets/imagenes/canelaReno2.png', import.meta.url).href
-
+import heroPrincipal from "../assets/imagenes/navidadHero.png";
+import santa from "../assets/imagenes/canelaNavidad.png";
+import reno from "../assets/imagenes/canelaReno1.png";
+import duende from "../assets/imagenes/canelaDuende.png";
+import reno2 from "../assets/imagenes/canelaReno2.png";
 
 
 export default function SeccionesPorSubcategoria() {
