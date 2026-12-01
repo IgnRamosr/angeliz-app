@@ -3,16 +3,30 @@ import { DayPicker } from "react-day-picker";
 import "react-day-picker/dist/style.css";
 import { useMemo } from "react";
 import { useDiasBloqueados } from "../../hooks/useDisponibility";
-import type { Era, FormatLongFnOptions, LocaleDayPeriod, LocalizeFnOptions, Quarter } from "date-fns";
+import type {
+  Era,
+  FormatLongFnOptions,
+  LocaleDayPeriod,
+  LocalizeFnOptions,
+  Quarter,
+} from "date-fns";
 import { esTemporadaNavidena } from "../../utils/temaNavidad";
 
 type Props = {
   value?: Date | null;
   onChange: (d: Date | null) => void;
   minDaysFromToday?: number;
+  fechaMinima?: Date;
+  soloDiasHabiles?: boolean;
 };
 
-export default function FechaEntregaPicker({ value, onChange, minDaysFromToday = 0 }: Props) {
+export default function FechaEntregaPicker({
+  value,
+  onChange,
+  minDaysFromToday = 0,
+  fechaMinima,
+  soloDiasHabiles = false,
+}: Props) {
   const { estaBloqueado } = useDiasBloqueados();
 
   const navidad = esTemporadaNavidena();
@@ -21,27 +35,46 @@ export default function FechaEntregaPicker({ value, onChange, minDaysFromToday =
     const d = new Date();
     d.setHours(0, 0, 0, 0);
     d.setDate(d.getDate() + minDaysFromToday);
+    // Si el método exige una fecha mínima mayor, manda esa
+    if (fechaMinima && fechaMinima > d) return new Date(fechaMinima);
     return d;
-  }, [minDaysFromToday]);
+  }, [minDaysFromToday, fechaMinima]);
 
   const disabled = [
     { before: today },
     (date: Date) => estaBloqueado(date),
+    (date: Date) =>
+      soloDiasHabiles && (date.getDay() === 0 || date.getDay() === 6),
   ];
 
   // Textos en español
   const meses = [
-    "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
-    "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"
+    "Enero",
+    "Febrero",
+    "Marzo",
+    "Abril",
+    "Mayo",
+    "Junio",
+    "Julio",
+    "Agosto",
+    "Septiembre",
+    "Octubre",
+    "Noviembre",
+    "Diciembre",
   ];
 
   const diasSemana = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 
   return (
-    <div className={`rounded-xl border overflow-hidden ${navidad
-      ? "bg-[#FDF3F7] border-[#F6C9D8]"
-      : "bg-gradient-to-br from-pink-50 to-purple-50 border-pink-200"
-      }`}>      <style>{`
+    <div
+      className={`rounded-xl border overflow-hidden ${
+        navidad
+          ? "bg-[#FDF3F7] border-[#F6C9D8]"
+          : "bg-gradient-to-br from-pink-50 to-purple-50 border-pink-200"
+      }`}
+    >
+      {" "}
+      <style>{`
         .fecha-picker-custom {
           width: 100%;
         }
@@ -299,7 +332,6 @@ export default function FechaEntregaPicker({ value, onChange, minDaysFromToday =
           width: 100%;
         }
       `}</style>
-
       {navidad && (
         <style>{`
     .fecha-picker-custom .rdp { --rdp-accent-color: #6E2424; --rdp-background-color: #F6C9D8; }
@@ -324,24 +356,38 @@ export default function FechaEntregaPicker({ value, onChange, minDaysFromToday =
     .fecha-picker-custom .rdp-day_disabled::after { content: none; }
   `}</style>
       )}
-
       {/* Mostrar fecha seleccionada */}
       {value && (
-        <div className={`px-4 py-3 text-white ${navidad ? "bg-[#6E2424]" : "bg-gradient-to-r from-pink-500 to-purple-600"
-          }`}>
+        <div
+          className={`px-4 py-3 text-white ${
+            navidad
+              ? "bg-[#6E2424]"
+              : "bg-gradient-to-r from-pink-500 to-purple-600"
+          }`}
+        >
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              <svg
+                className="w-5 h-5 flex-shrink-0"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+                />
               </svg>
               <div className="min-w-0">
                 <p className="text-xs opacity-90">Fecha seleccionada</p>
                 <p className="font-semibold text-sm sm:text-base truncate">
-                  {value.toLocaleDateString('es-ES', {
-                    weekday: 'long',
-                    year: 'numeric',
-                    month: 'long',
-                    day: 'numeric'
+                  {value.toLocaleDateString("es-ES", {
+                    weekday: "long",
+                    year: "numeric",
+                    month: "long",
+                    day: "numeric",
                   })}
                 </p>
               </div>
@@ -356,7 +402,6 @@ export default function FechaEntregaPicker({ value, onChange, minDaysFromToday =
           </div>
         </div>
       )}
-
       <div className="p-2 sm:p-3 fecha-picker-custom">
         <DayPicker
           mode="single"
@@ -371,60 +416,79 @@ export default function FechaEntregaPicker({ value, onChange, minDaysFromToday =
             localize: {
               day: (n: number) => diasSemana[n],
               month: (n: number) => meses[n],
-              ordinalNumber: function (_value: number, _options?: LocalizeFnOptions): string {
+              ordinalNumber: function (
+                _value: number,
+                _options?: LocalizeFnOptions,
+              ): string {
                 throw new Error("Function not implemented.");
               },
-              era: function (_value: Era, _options?: LocalizeFnOptions): string {
+              era: function (
+                _value: Era,
+                _options?: LocalizeFnOptions,
+              ): string {
                 throw new Error("Function not implemented.");
               },
-              quarter: function (_value: Quarter, _options?: LocalizeFnOptions): string {
+              quarter: function (
+                _value: Quarter,
+                _options?: LocalizeFnOptions,
+              ): string {
                 throw new Error("Function not implemented.");
               },
-              dayPeriod: function (_value: LocaleDayPeriod, _options?: LocalizeFnOptions): string {
+              dayPeriod: function (
+                _value: LocaleDayPeriod,
+                _options?: LocalizeFnOptions,
+              ): string {
                 throw new Error("Function not implemented.");
-              }
+              },
             },
             formatLong: {
-              date: () => 'dd/MM/yyyy',
+              date: () => "dd/MM/yyyy",
               time: function (_options: FormatLongFnOptions): string {
                 throw new Error("Function not implemented.");
               },
               dateTime: function (_options: FormatLongFnOptions): string {
                 throw new Error("Function not implemented.");
-              }
+              },
             },
-            code: 'es-ES',
+            code: "es-ES",
           }}
           labels={{
-            labelMonthDropdown: () => 'Mes',
-            labelYearDropdown: () => 'Año',
-            labelNext: () => 'Mes siguiente',
-            labelPrevious: () => 'Mes anterior',
+            labelMonthDropdown: () => "Mes",
+            labelYearDropdown: () => "Año",
+            labelNext: () => "Mes siguiente",
+            labelPrevious: () => "Mes anterior",
             labelDay: (day, modifiers) => {
-              if (modifiers.disabled) return 'Fecha no disponible';
-              return `Seleccionar ${day.toLocaleDateString('es-ES')}`;
+              if (modifiers.disabled) return "Fecha no disponible";
+              return `Seleccionar ${day.toLocaleDateString("es-ES")}`;
             },
           }}
           formatters={{
             formatWeekdayName: (day) => {
-              const dayNames = ['Do', 'Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá'];
+              const dayNames = ["Do", "Lu", "Ma", "Mi", "Ju", "Vi", "Sá"];
               return dayNames[day.getDay()];
             },
           }}
         />
       </div>
-
       {/* Leyenda mejorada */}
       <div className="px-4 py-3 bg-white border-t border-pink-200">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
           <div className="flex items-center gap-2">
             <div className="w-6 h-6 rounded-lg flex-shrink-0 flex items-center justify-center bg-pink-200 relative overflow-hidden">
-              <div className="absolute inset-0 bg-gradient-to-br from-pink-200 to-pink-300" style={{
-                backgroundImage: 'repeating-linear-gradient(30deg, bg-pink, #f3f4f6 4px, #e5e7eb 4px, #e5e7eb 8px)'
-              }}></div>
-              <span className="relative text-gray-400 font-bold text-xs">D</span>
+              <div
+                className="absolute inset-0 bg-gradient-to-br from-pink-200 to-pink-300"
+                style={{
+                  backgroundImage:
+                    "repeating-linear-gradient(30deg, bg-pink, #f3f4f6 4px, #e5e7eb 4px, #e5e7eb 8px)",
+                }}
+              ></div>
+              <span className="relative text-gray-400 font-bold text-xs">
+                D
+              </span>
             </div>
-            <span className="text-gray-700 font-medium">Días no disponibles</span>
+            <span className="text-gray-700 font-medium">
+              Días no disponibles
+            </span>
           </div>
         </div>
       </div>

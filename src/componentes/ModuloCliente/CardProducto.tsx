@@ -36,7 +36,7 @@ return (
                 <h2 className="text-lg font-bold text-[#f57fa6] text-center group-hover:text-[#fd4280] transition-colors duration-300">
                     {nombre}
                 </h2>
-                {/* <p className="text-xl text-pink-600 font-bold mt-2 text-center">${precio}</p> */}
+                <p className={`text-xl ${navidad ? "text-[#1F4A38]" : "text-pink-600"}  font-bold mt-2 text-center`}>{precio} CLP</p>
             </div>
         </div>
     </div>

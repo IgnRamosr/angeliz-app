@@ -75,3 +75,9 @@ password: string;
     export interface FormularioDireccionEntregaRef {
     getDatosEntrega: () => DatosEntregaDelivery | null;
     }
+
+export interface SeleccionOpcion {
+    opcion_id: string | number;
+    nombre: string;
+    cantidad: number;
+}

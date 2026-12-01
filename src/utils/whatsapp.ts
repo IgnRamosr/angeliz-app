@@ -46,6 +46,48 @@ export function toE164CL(raw?: string | null): string | null {
   return null;
 }
 
+export function normalizarSelecciones(sel: unknown): { label: string | null; value: string }[] {
+    if (!sel) return [];
+    const val = (v: unknown) =>
+        Array.isArray(v) ? v.join(", ")
+        : typeof v === "object" && v !== null ? JSON.stringify(v)
+        : String(v);
+
+    // Si llega como string JSON
+    if (typeof sel === "string") {
+        try { return normalizarSelecciones(JSON.parse(sel)); }
+        catch { return [{ label: null, value: sel }]; }
+    }
+
+    // ["Opción A", "Opción B"] o [{ nombre: "..." }]
+    if (Array.isArray(sel)) {
+        return sel.map((x) => {
+            if (typeof x === "object" && x !== null) {
+                const o = x as any;
+                const nombre = o.nombre ?? o.label ?? JSON.stringify(x);
+                const cant = o.cantidad != null ? `${o.cantidad}× ` : "";
+                return { label: null, value: `${cant}${nombre}` };
+            }
+            return { label: null, value: String(x) };
+        });
+    }
+
+    // { "Sabor": "Chocolate", "Relleno": ["Manjar", "Nuez"] }
+    if (typeof sel === "object") {
+        return Object.entries(sel as Record<string, unknown>)
+            .filter(([, v]) => v !== null && v !== "" && !(Array.isArray(v) && v.length === 0))
+            .map(([k, v]) => ({ label: k, value: val(v) }));
+    }
+
+    return [{ label: null, value: String(sel) }];
+}
+
+function formatSelecciones(sel: unknown): string[] {
+    return normalizarSelecciones(sel).map(({ label, value }) =>
+        label ? `   • ${label}: ${value}` : `   • ${value}`
+    );
+}
+
 
 type ItemDetalle = {
     nombre_producto?: string | null;
@@ -56,6 +98,8 @@ type ItemDetalle = {
     detalle?: string | null;
     ruta_imagen_referencia?: string | null;
     agregar_nombre_edad?: boolean | null;
+    selecciones?: unknown | null;
+    subtotal?: number | null; 
 };
 
 type PedidoDetalleParaWA = {
@@ -75,30 +119,68 @@ type PedidoDetalleParaWA = {
 
 // + NUEVO: helper para traer ítems del pedido
 // utils.ts
-export async function fetchItemsPedido(pedidoId: number) {
+export async function fetchPedidoParaWA(pedidoId: number) {
     const { data, error } = await supabase
         .from("pedido_detalle_admin")
-        .select(`
-*
-        `)
-        .eq("pedido_id", pedidoId);
+        .select("*")
+        .eq("pedido_id", pedidoId)
+        .order("item_id", { ascending: true });
 
-    if (error) { console.error("Error cargando detalle:", error.message); return []; }
+    if (error) { console.error("Error cargando pedido:", error.message); return null; }
 
-    return (data ?? []).map((r: any) => ({
-        nombre_producto:        r.producto_nombre                                        ?? "Producto",
-        tipo_formulario:        r.tipo_formulario                                        ?? null,
-        tamano:                 r.tamano_personas                                        ?? null,
-        cantidad:               r.cantidad                                               ?? null,
-        sabor_nombre:           r.sabor_nombre                                           ?? null,
-        fecha_entrega:          r.fecha_entrega                                          ?? null,
-        metodo_envio:           r.metodo_envio                                           ?? null,
-        detalle:                r.detalle ?? r.detalle_galletas ?? r.detalle_minicake    ?? null,
-        ruta_imagen_referencia: r.ruta_imagen_referencia                                 ?? null,
-        hora_retiro:            r.hora_retiro                                            ?? null,
-    }));
+    const filas = data ?? [];
+    if (!filas.length) return null;
+
+    const f = filas[0];
+    const items = filas
+        .filter((r: any) => r.item_id !== null)
+        .map((r: any) => ({
+            nombre_producto:        r.producto_nombre     ?? "Producto",
+            tipo_formulario:        r.tipo_formulario     ?? null,
+            tamano:                 r.tamano_personas     ?? null,
+            cantidad:               r.cantidad ?? r.cantidad_navidad ?? null,
+            sabor_nombre:           r.sabor_nombre        ?? null,
+            detalle:                r.detalle ?? r.detalle_galletas ?? r.detalle_minicake ?? null,
+            ruta_imagen_referencia: r.ruta_imagen_referencia ?? null,
+            agregar_nombre_edad:    r.agregar_nombre_edad ?? null,
+            selecciones:            r.selecciones_navidad ?? null,
+            subtotal:               r.item_subtotal       ?? null,
+        }));
+
+    return {
+        id: f.pedido_id as number,
+        contacto_nombre:   f.cliente_nombre,
+        contacto_apellido: f.cliente_apellido,
+        contacto_telefono: f.cliente_telefono,
+        fecha_solicitud:   f.fecha_solicitud,
+        fecha_entrega:     f.pedido_fecha_entrega,
+        metodo_envio:      f.pedido_metodo_envio,
+        hora_retiro:       f.pedido_hora_retiro,
+        items,
+    } as PedidoDetalleParaWA;
 }
 
+
+export function fmtCLP(n?: number | null) {
+    if (n == null) return "—";
+    return Number(n).toLocaleString("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 0 });
+}
+
+export function totalItems(items: { subtotal?: number | null }[]) {
+    return items.reduce((acc, it) => acc + (Number(it.subtotal) || 0), 0);
+}
+
+export function cantidadItem(it: any): number {
+    if (it.tipo_formulario === "galletas") return Number(it.cantidad) || 1;
+    if (it.tipo_formulario === "navidad")  return Number(it.cantidad_navidad) || 1;
+    return 1;
+}
+
+export function precioUnitario(it: any): number | null {
+    if (it.precio_base != null) return Number(it.precio_base);
+    if (it.subtotal == null) return null;
+    return Number(it.subtotal) / cantidadItem(it);
+}
 
 
 export function buildWhatsAppHrefFromPedido(p: PedidoDetalleParaWA) {
@@ -120,6 +202,7 @@ export function buildWhatsAppHrefFromPedido(p: PedidoDetalleParaWA) {
         const tipo           = it.tipo_formulario ?? "";
         const esCrea         = nombreProducto.toLowerCase().includes("crea");
         const esMini         = tipo === "minicake" || nombreProducto.toLowerCase().includes("minicake");
+        const esNavidad      = tipo === "navidad";
 
 
         const partes: string[] = [`*${i + 1}. ${nombreProducto}*`];
@@ -129,6 +212,15 @@ export function buildWhatsAppHrefFromPedido(p: PedidoDetalleParaWA) {
 
         if (tipo === "galletas" && it.cantidad)
             partes.push(`\u{1F36A} Cantidad: ${it.cantidad} unid.`);
+
+        if (esNavidad && it.cantidad)
+            partes.push(`\u{1F384} Total: ${it.cantidad} ${it.cantidad === 1 ? "opción" : "opciones"}`);
+
+        if (esNavidad) {
+            const sels = formatSelecciones(it.selecciones);
+            if (sels.length) partes.push(`\u{1F381} Opciones:\n${sels.join("\n")}`);
+        }
+
 
         if ((tipo === "torta" || esMini) && it.sabor_nombre)
             partes.push(`\u{1F382} Sabor: ${it.sabor_nombre}`);
@@ -142,6 +234,9 @@ export function buildWhatsAppHrefFromPedido(p: PedidoDetalleParaWA) {
 
         if ((tipo === "torta" || esCrea || esMini) && it.ruta_imagen_referencia)
             partes.push(`\u{1F5BC} _(incluye imagen de referencia)_`);
+        
+        if (it.subtotal != null)
+            partes.push(`\u{1F4B0} Subtotal: ${fmtCLP(it.subtotal)}`);
 
         return partes.join("\n");
     });
@@ -162,12 +257,14 @@ export function buildWhatsAppHrefFromPedido(p: PedidoDetalleParaWA) {
         separador +
         lineas.join(separador) +
         separador;
+        const hayTotal = p.items.some((it) => it.subtotal != null);
+        const totalTexto = hayTotal ? `*\u{1F4B5} Total: ${fmtCLP(totalItems(p.items))}*\n\n` : "";
 
     const footer = `\u00BFConfirmamos tu pedido o necesitas ajustar algo? \u{1F60A}`;
 
-    let texto = `${header}${cuerpo}${footer}`;
+    let texto = `${header}${cuerpo}${totalTexto}${footer}`;
     if (texto.length > 3800) {
-        texto = `${header}${cuerpo.slice(0, 3700)}…\n${footer}`;
+        texto = `${header}${cuerpo.slice(0, 3600)}…\n${totalTexto}${footer}`;
     }
 
 

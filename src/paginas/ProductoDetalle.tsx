@@ -6,6 +6,7 @@ import { CarruselImagenesProducto } from "../componentes/ModuloCliente/CarruselI
 import { FormularioMiniCake } from "../componentes/ModuloCliente/FormularioMiniCake";
 
 import { esTemporadaNavidena } from "../utils/temaNavidad"
+import { FormularioNavidad } from "../componentes/ModuloCliente/FormularioNavidad";
 
 export const ProductoDetalle = () => {
     const {id} = useParams();
@@ -34,13 +35,10 @@ export const ProductoDetalle = () => {
                                     {producto?.descripcion}
                                 </p>
 
-                            {(producto?.nombre.toLocaleLowerCase().includes('crea') || producto?.nombre.toLocaleLowerCase().includes('minicake')) && (
-                                <div className={`flex items-start gap-2 mt-4 border rounded-lg px-4 py-3 ${navidad ? "bg-[#fdecef] border-[#e3c06f]" : "bg-pink-50 border-pink-200"}`}>
-                                    <span className={`text-lg leading-none mt-0.5 ${navidad ? "text-[#b8923a]" : "text-pink-400"}`}>✦</span>
-                                    <p className="text-sm text-pink-700">
-                                        El precio de este producto puede variar según el diseño y la complejidad de la decoración solicitada.
-                                    </p>
-                                </div>
+                            {producto?.precio_base != null && (
+                            <p className={`text-2xl font-bold mb-4 ${navidad ? "text-[#b8923a]" : "text-pink-600"}`}>
+                                {producto.precio_base} CLP
+                            </p>
                             )}
                             </div>
                         </div>
@@ -56,7 +54,10 @@ export const ProductoDetalle = () => {
                         )}
                         {producto?.tipo_formulario == 'minicake' && (
                             <FormularioMiniCake id={productoId} nombre={producto.nombre} imagenes_producto={producto.imagenes_producto} sabor_producto={producto.sabor_producto} tipo_formulario={producto.tipo_formulario} />
-                        )}                    
+                        )}
+                        {producto?.tipo_formulario == 'navidad' && (
+                            <FormularioNavidad id={productoId} nombre={producto.nombre} imagenes_producto={producto.imagenes_producto} tipo_formulario={producto.tipo_formulario} precio={producto.precio_base} />
+                        )}  
                     </div>
                 </div>
             </div>

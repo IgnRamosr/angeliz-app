@@ -16,7 +16,7 @@ const [productos, setProductos] = useState<Producto[]>([]);
     useEffect(() => {
         const listarProductos = async () =>{
             const {data,error} = await conReintento(() =>
-                supabase.from('productos').select('*, imagenes_producto(url, es_principal)')
+                supabase.from('productos').select('*, imagenes_producto(url, es_principal)').eq('activo',true)
             );
 
             if(error){
@@ -46,6 +46,7 @@ export const useProduct = (id: number) => {
                 .select("*, tipo_formulario,  imagenes_producto(url, es_principal), tamano_producto(tamano_id:id,tamano), sabor_producto(sabor_id,sabores(nombre))")
                 .order("tamano",{ ascending: true, referencedTable: "tamano_producto"})
                 .eq("id",id)
+                .eq("activo",true)
                 .single()
             );
 
@@ -85,6 +86,7 @@ export const useProductSearch = () => {
                 .from("productos")
                 .select("id, nombre, descripcion, precio_base, tipo_formulario, subcategoria_id , imagenes_producto(url, es_principal), tamano_producto(tamano_id:id,tamano), sabor_producto(sabor_id,sabores(nombre))")
                 .or(`nombre.ilike.%${busqueda}%,descripcion.ilike.%${busqueda}%`)
+                .eq('activo', true)
                 .limit(30)
             );
             setCargando(false);

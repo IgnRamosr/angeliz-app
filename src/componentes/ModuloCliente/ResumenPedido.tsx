@@ -1,4 +1,5 @@
 import type { CarritoItem } from "../../assets/types-interfaces/types";
+import { formatearPrecio } from "./FormularioNavidad";
 
 type Props = {
   items: CarritoItem[];
@@ -7,10 +8,14 @@ type Props = {
   horaRetiro: string;
   confirmando: boolean;
   onConfirmar: () => void;
+  total?: number;
 };
 
+// Tipos de formulario cuya cantidad se muestra tal cual; el resto cuenta como 1 unidad
+const TIPOS_CON_CANTIDAD = ["galletas", "navidad"];
+
 export const ResumenPedidoNavidad = ({
-  items, fechaEntrega, metodoEnvio, horaRetiro, confirmando, onConfirmar,
+  items, fechaEntrega, metodoEnvio, horaRetiro, confirmando, onConfirmar, total,
 }: Props) => {
   const fecha = fechaEntrega
     ? fechaEntrega.toLocaleDateString("es-CL", {
@@ -27,7 +32,7 @@ export const ResumenPedidoNavidad = ({
         {items.map((it) => (
           <li key={it.uid} className="flex justify-between gap-3">
             <span>{it.nombre_producto}</span>
-            <b>x{it.tipo_formulario === "galletas" ? it.cantidad : 1}</b>
+            <b>x{TIPOS_CON_CANTIDAD.includes(it.tipo_formulario) ? it.cantidad : 1}</b>
           </li>
         ))}
       </ul>
@@ -39,6 +44,13 @@ export const ResumenPedidoNavidad = ({
           <div className="flex justify-between gap-3"><dt>Hora</dt><dd className="font-bold">{horaRetiro || "--:--"}</dd></div>
         )}
       </dl>
+
+      {total !== undefined && total > 0 && (
+        <div className="mb-5 flex items-baseline justify-between gap-3 border-t border-dashed border-white/40 pt-4">
+          <span className="text-sm font-bold tracking-widest text-[#D8B24A]">TOTAL</span>
+          <span className="text-3xl font-extrabold">{formatearPrecio(total)}</span>
+        </div>
+      )}
 
       <button
         onClick={onConfirmar}

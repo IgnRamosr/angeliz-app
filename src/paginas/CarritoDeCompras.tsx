@@ -1,38 +1,73 @@
 import { useEffect, useState } from "react";
-import { useCartFunctions } from "../hooks/useCartFunctions"
-import type { CarritoItem, UID, DatosEntregaDelivery } from "../assets/types-interfaces/types";
+import { useCartFunctions } from "../hooks/useCartFunctions";
+import type {
+  CarritoItem,
+  UID,
+  DatosEntregaDelivery,
+} from "../assets/types-interfaces/types";
 import { useNavigate } from "react-router-dom";
 import { useCart } from "../componentes/Navegacion/useCart";
 import { generaSolicitud } from "../hooks/useCheckoutFunction";
 import { toast } from "react-toastify";
-import { Cake, Edit3, ShoppingBag, Trash2, Users, Stars, ChevronDown, ChevronUp, Package } from "lucide-react";
+import {
+  Cake,
+  Edit3,
+  ShoppingBag,
+  Trash2,
+  Users,
+  Stars,
+  ChevronDown,
+  ChevronUp,
+  Package,
+} from "lucide-react";
+
 import { useRef } from "react";
-import FormularioContacto, { type FormularioContactoRef } from "../componentes/ModuloCliente/FormularioContacto";
+import FormularioContacto, {
+  type FormularioContactoRef,
+} from "../componentes/ModuloCliente/FormularioContacto";
 import { supabase } from "../supabase/supabaseClient";
-import type { datosFormContacto, FormularioDireccionEntregaRef } from '../assets/types-interfaces/interfaces';
-import { eliminarImagenReferenciaSupabase, importarImagenReferenciaPorRuta } from "../hooks/useUploadImageSupabase";
+import type {
+  datosFormContacto,
+  FormularioDireccionEntregaRef,
+} from "../assets/types-interfaces/interfaces";
+import {
+  eliminarImagenReferenciaSupabase,
+  importarImagenReferenciaPorRuta,
+} from "../hooks/useUploadImageSupabase";
 import FechaEntregaPicker from "../componentes/ModuloCliente/FechaEntregaPicker";
 import { toLocalISODate } from "../utils/fechas";
 import { FormularioDireccionEntrega } from "../componentes/ModuloCliente/FormularioDireccionEntrega";
 import { esTemporadaNavidena } from "../utils/temaNavidad";
 import { AceboNavidad } from "../componentes/ModuloCliente/AceboNavidad";
 import { ResumenPedidoNavidad } from "../componentes/ModuloCliente/ResumenPedido";
-
-
-
-
-
+import {
+  formatearPrecio,
+  obtenerUnidadVenta,
+} from "../componentes/ModuloCliente/FormularioNavidad";
+import {
+  METODOS_ENVIO,
+  obtenerMetodo,
+  obtenerRangoHorario,
+  fechaPermitida,
+  HORAS_DIA,
+  horaDisponible,
+} from "../utils/MetodoEnvio";
 
 export const CarritoDeCompras = () => {
-  const { listarProductosCarrito, eliminarProductoCarrito, vaciarProductosCarrito } = useCartFunctions();
+  const {
+    listarProductosCarrito,
+    eliminarProductoCarrito,
+    vaciarProductosCarrito,
+  } = useCartFunctions();
   const [items, setItems] = useState<CarritoItem[]>([]);
   const [sesion, setSession] = useState<boolean>();
   const [loading, setLoading] = useState(true);
   const [detalleAbierto, setDetalleAbierto] = useState<string | null>(null);
   const [confirmando, setConfirmando] = useState(false);
-  const [metodoEnvio, setMetodoEnvio] = useState<string>("Retiro en domicilio");
+  const [metodoEnvio, setMetodoEnvio] = useState<string>("");
   const [horaRetiro, setHoraRetiro] = useState<string>("");
   const [fechaEntrega, setFechaEntrega] = useState<Date | null>(null);
+  const [precios, setPrecios] = useState<Record<number, number>>({});
   const { eliminarItem } = useCart();
   const redirigir = useNavigate();
 
@@ -46,17 +81,61 @@ export const CarritoDeCompras = () => {
     ? "fondo-navidad"
     : "bg-gradient-to-br from-pink-50 via-white to-purple-50";
 
+  const metodo = obtenerMetodo(metodoEnvio);
+  const rango = obtenerRangoHorario(metodo, fechaEntrega);
+
+  const horaFueraDeRango = (hora: string) =>
+    !!rango && (hora < rango.desde || hora > rango.hasta);
+
+  const cambiarMetodo = (valor: string) => {
+    setMetodoEnvio(valor);
+    setHoraRetiro("");
+    const nuevo = obtenerMetodo(valor);
+    if (fechaEntrega && !fechaPermitida(nuevo, fechaEntrega)) {
+      setFechaEntrega(null);
+      toast.info(
+        "La fecha elegida no está disponible para este método. Selecciona otra.",
+      );
+    }
+  };
+
+  const cambiarFecha = (d: Date | null) => {
+    setFechaEntrega(d);
+    // Si cambia a una fecha con horario distinto (ej. 24 dic), reinicia la hora
+    const nuevoRango = obtenerRangoHorario(metodo, d);
+    if (
+      horaRetiro &&
+      nuevoRango &&
+      (horaRetiro < nuevoRango.desde || horaRetiro > nuevoRango.hasta)
+    ) {
+      setHoraRetiro("");
+    }
+  };
+
   const manejarConfirmacion = async () => {
     if (confirmando) return;
+
+    if (!metodoEnvio) {
+      toast.warning("Selecciona el método de envío.");
+      return;
+    }
 
     if (!fechaEntrega) {
       toast.warning("Selecciona la fecha de entrega.");
       return;
     }
 
-
     if (metodoEnvio !== "Delivery" && !horaRetiro.trim()) {
-      toast.warning("Indica la hora de entrega.");
+      toast.warning(
+        `Indica la ${(metodo?.etiquetaHora ?? "hora de entrega").toLowerCase()}.`,
+      );
+      return;
+    }
+
+    if (metodoEnvio !== "Delivery" && horaFueraDeRango(horaRetiro)) {
+      toast.warning(
+        `El horario disponible es de ${rango!.desde} a ${rango!.hasta} hrs.`,
+      );
       return;
     }
 
@@ -101,8 +180,6 @@ export const CarritoDeCompras = () => {
     }
   };
 
-
-
   useEffect(() => {
     (async () => {
       try {
@@ -110,6 +187,22 @@ export const CarritoDeCompras = () => {
         setSession(sesion.data.user?.is_anonymous);
         const item = await listarProductosCarrito();
         setItems(item);
+        const idsNavidad = [
+          ...new Set(
+            item
+              .filter((i) => i.tipo_formulario === "navidad")
+              .map((i) => i.producto_id),
+          ),
+        ];
+        if (idsNavidad.length) {
+          const { data } = await supabase
+            .from("productos")
+            .select("id, precio_base")
+            .in("id", idsNavidad);
+          setPrecios(
+            Object.fromEntries((data ?? []).map((p) => [p.id, p.precio_base])),
+          );
+        }
       } catch (e) {
         console.error(e);
       } finally {
@@ -119,17 +212,16 @@ export const CarritoDeCompras = () => {
   }, []);
 
   const eliminarItemCarrito = async (uid: UID) => {
-    const item = items.find(it => it.uid === uid);
+    const item = items.find((it) => it.uid === uid);
     await eliminarImagenReferenciaSupabase(uid, item!.tipo_formulario);
     await eliminarProductoCarrito(uid);
     eliminarItem(uid);
-    setItems(item => item.filter(it => it.uid !== uid));
-  }
+    setItems((item) => item.filter((it) => it.uid !== uid));
+  };
 
   const editarItem = async (item: CarritoItem) => {
-
     const itemsActualizados = await listarProductosCarrito();
-    const itemActualizado = itemsActualizados.find(i => i.uid === item.uid);
+    const itemActualizado = itemsActualizados.find((i) => i.uid === item.uid);
 
     const itemAEditar = itemActualizado || item;
 
@@ -142,18 +234,30 @@ export const CarritoDeCompras = () => {
       ruta_imagen_referencia: itemAEditar.ruta_imagen_referencia,
       detalle: itemAEditar.detalle,
       agregaNombreEdad: itemAEditar.agregaNombreEdad,
-      cantidad: itemAEditar.cantidad
+      cantidad: itemAEditar.cantidad,
+      selecciones: itemAEditar.selecciones,
     };
 
-    redirigir(`/producto/${item.producto_id}?editar=${item.uid}`, { state: { atributosAcambiar } });
-  }
+    redirigir(`/producto/${item.producto_id}?editar=${item.uid}`, {
+      state: { atributosAcambiar },
+    });
+  };
+
+  const subtotal = (item: CarritoItem) =>
+    (item.cantidad ?? 0) * (precios[item.producto_id] ?? 0);
+
+  const totalNavidad = items
+    .filter((i) => i.tipo_formulario === "navidad")
+    .reduce((suma, i) => suma + subtotal(i), 0);
 
   if (loading) {
     return (
       <div className={`min-h-screen ${fondo}flex items-center justify-center`}>
         <div className="text-center">
           <div className="inline-block animate-spin rounded-full h-12 w-12 border-4 border-pink-500 border-t-transparent"></div>
-          <p className="mt-4 text-gray-600 font-medium">Cargando tu carrito...</p>
+          <p className="mt-4 text-gray-600 font-medium">
+            Cargando tu carrito...
+          </p>
         </div>
       </div>
     );
@@ -161,14 +265,25 @@ export const CarritoDeCompras = () => {
 
   if (!items.length) {
     return (
-      <div className={`min-h-screen ${fondo} flex items-center justify-center px-4`}>
+      <div
+        className={`min-h-screen ${fondo} flex items-center justify-center px-4`}
+      >
         <div className="text-center max-w-md">
           <div className="bg-white rounded-full w-24 h-24 flex items-center justify-center mx-auto mb-6 shadow-lg">
             <ShoppingBag className="w-12 h-12 text-pink-400" />
           </div>
-          <h2 className="text-2xl font-bold text-gray-800 mb-2">Tu carrito está vacío</h2>
-          <p className="text-gray-600 mb-6">¡Agrega deliciosas tortas y galletas para comenzar!</p>
-          <button onClick={() => { redirigir("/") }} className="bg-gradient-to-r from-pink-500 to-purple-500 text-white px-8 py-3 rounded-full font-semibold hover:shadow-lg hover:cursor-pointer transition-all duration-300 transform hover:-translate-y-1">
+          <h2 className="text-2xl font-bold text-gray-800 mb-2">
+            Tu carrito está vacío
+          </h2>
+          <p className="text-gray-600 mb-6">
+            ¡Agrega deliciosas tortas y galletas para comenzar!
+          </p>
+          <button
+            onClick={() => {
+              redirigir("/");
+            }}
+            className="bg-gradient-to-r from-pink-500 to-purple-500 text-white px-8 py-3 rounded-full font-semibold hover:shadow-lg hover:cursor-pointer transition-all duration-300 transform hover:-translate-y-1"
+          >
             Explorar Productos
           </button>
         </div>
@@ -185,14 +300,26 @@ export const CarritoDeCompras = () => {
             <ShoppingBag className="w-8 h-8 text-[#6F2521]" />
             Mi Carrito
           </h1>
-          <p className="text-gray-600">{items.length} {items.length === 1 ? 'producto' : 'productos'} en tu carrito</p>
+          <p className="text-gray-600">
+            {items.length} {items.length === 1 ? "producto" : "productos"} en tu
+            carrito
+          </p>
         </div>
-        <div className={navidad ? "lg:grid lg:grid-cols-[1fr_350px] lg:gap-8 lg:items-start" : ""}>
+        <div
+          className={
+            navidad
+              ? "lg:grid lg:grid-cols-[1fr_350px] lg:gap-8 lg:items-start"
+              : ""
+          }
+        >
           <div className="min-w-0">
             {/* Lista de Items */}
             <div className="space-y-4 mb-6">
-              {items.map(item => (
-                <div key={item.uid} className="bg-white rounded-2xl shadow-md hover:shadow-xl transition-shadow duration-300">
+              {items.map((item) => (
+                <div
+                  key={item.uid}
+                  className="bg-white rounded-2xl shadow-md hover:shadow-xl transition-shadow duration-300"
+                >
                   <div className="flex flex-col md:flex-row gap-4 p-4 sm:p-6">
                     {/* Imagen */}
                     <div className="relative w-full md:w-48 h-48 md:h-40 flex-shrink-0">
@@ -215,76 +342,141 @@ export const CarritoDeCompras = () => {
                         </h3>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm text-gray-600">
-
                           {/* Campos torta y minicake */}
-                          {(item.tipo_formulario === 'torta' || item.tipo_formulario === 'minicake') && (
+                          {(item.tipo_formulario === "torta" ||
+                            item.tipo_formulario === "minicake") && (
                             <div className="flex items-center gap-2">
                               <Cake className="w-4 h-4 text-[#f57fa6]" />
-                              <span><strong>Sabor:</strong> {item.sabor_nombre}</span>
+                              <span>
+                                <strong>Sabor:</strong> {item.sabor_nombre}
+                              </span>
                             </div>
                           )}
 
                           {/* Personas — solo torta */}
-                          {item.tipo_formulario === 'torta' && (
+                          {item.tipo_formulario === "torta" && (
                             <div className="flex items-center gap-2">
                               <Users className="w-4 h-4 text-[#f57fa6]" />
                               <span>
-                                <strong>Personas:</strong> {item.tamano} {item.tamano === 1 ? 'persona' : 'personas'}
+                                <strong>Personas:</strong> {item.tamano}{" "}
+                                {item.tamano === 1 ? "persona" : "personas"}
                               </span>
                             </div>
                           )}
 
                           {/* Cantidad — solo galletas */}
-                          {item.tipo_formulario === 'galletas' && (
+                          {item.tipo_formulario === "galletas" && (
                             <div className="flex items-center gap-2">
                               <Package className="w-4 h-4 text-[#f57fa6]" />
-                              <span><strong>Cantidad:</strong> {item.cantidad}</span>
+                              <span>
+                                <strong>Cantidad:</strong> {item.cantidad}
+                              </span>
                             </div>
                           )}
-
 
                           {/* Nombre/edad — solo torta */}
-                          {item.tipo_formulario === 'torta' && (
+                          {item.tipo_formulario === "torta" && (
                             <div className="flex items-center gap-2">
                               <Stars className="w-4 h-4 text-[#f57fa6]" />
-                              <span><strong>Agrega nombre y/o edad:</strong> {item.agregaNombreEdad == null ? "—" : item.agregaNombreEdad ? "Sí" : "No"}</span>
+                              <span>
+                                <strong>Agrega nombre y/o edad:</strong>{" "}
+                                {item.agregaNombreEdad == null
+                                  ? "—"
+                                  : item.agregaNombreEdad
+                                    ? "Sí"
+                                    : "No"}
+                              </span>
                             </div>
                           )}
 
+                          {item.tipo_formulario === "navidad" && (
+                            <div className="sm:col-span-2 space-y-1">
+                              <div className="flex items-center gap-2">
+                                <Package className="w-4 h-4 text-[#f57fa6]" />
+                                <span>
+                                  <strong>Cantidad:</strong> {item.cantidad}
+                                </span>
+                              </div>
+                              <ul className="pl-6 list-disc text-gray-700">
+                                {item.selecciones?.map((sel) => (
+                                  <li key={sel.opcion_id}>
+                                    {sel.nombre} × {sel.cantidad}
+                                  </li>
+                                ))}
+                              </ul>
+                              <p className="font-semibold text-[#1f4a38]">
+                                Valor por{" "}
+                                {obtenerUnidadVenta(item.nombre_producto)}:{" "}
+                                {formatearPrecio(
+                                  precios[item.producto_id] ?? 0,
+                                )}
+                                {" · "}Subtotal:{" "}
+                                {formatearPrecio(subtotal(item))}
+                              </p>
+                            </div>
+                          )}
                         </div>
 
                         {/* Sección expandible de detalle — solo si contiene 'crea' o 'minicake' */}
-                        {(item.nombre_producto.toLocaleLowerCase().includes('crea') || item.nombre_producto.toLocaleLowerCase().includes('minicake')) && (
+                        {(item.nombre_producto
+                          .toLocaleLowerCase()
+                          .includes("crea") ||
+                          item.nombre_producto
+                            .toLocaleLowerCase()
+                            .includes("minicake")) && (
                           <div className="mt-3">
                             <button
-                              onClick={() => setDetalleAbierto(detalleAbierto === item.uid ? null : item.uid)}
+                              onClick={() =>
+                                setDetalleAbierto(
+                                  detalleAbierto === item.uid ? null : item.uid,
+                                )
+                              }
                               className="flex items-center gap-1 text-sm font-semibold text-pink-500 hover:text-pink-700 transition-colors"
                             >
-                              {detalleAbierto === item.uid ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                              {detalleAbierto === item.uid ? 'Ocultar detalle' : 'Ver detalle del pedido'}
+                              {detalleAbierto === item.uid ? (
+                                <ChevronUp className="w-4 h-4" />
+                              ) : (
+                                <ChevronDown className="w-4 h-4" />
+                              )}
+                              {detalleAbierto === item.uid
+                                ? "Ocultar detalle"
+                                : "Ver detalle del pedido"}
                             </button>
 
                             {detalleAbierto === item.uid && (
                               <div className="mt-3 p-4 bg-pink-50 border border-pink-100 rounded-xl space-y-3">
                                 {item.detalle && (
                                   <div>
-                                    <p className="text-xs font-semibold text-gray-500 uppercase mb-1">Detalle</p>
-                                    <p className="text-sm text-gray-700">{item.detalle}</p>
+                                    <p className="text-xs font-semibold text-gray-500 uppercase mb-1">
+                                      Detalle
+                                    </p>
+                                    <p className="text-sm text-gray-700">
+                                      {item.detalle}
+                                    </p>
                                   </div>
                                 )}
                                 {item.ruta_imagen_referencia && (
                                   <div>
-                                    <p className="text-xs font-semibold text-gray-500 uppercase mb-2">Imagen de referencia</p>
+                                    <p className="text-xs font-semibold text-gray-500 uppercase mb-2">
+                                      Imagen de referencia
+                                    </p>
                                     <img
-                                      src={importarImagenReferenciaPorRuta(item.ruta_imagen_referencia, item.tipo_formulario)}
+                                      src={importarImagenReferenciaPorRuta(
+                                        item.ruta_imagen_referencia,
+                                        item.tipo_formulario,
+                                      )}
                                       alt="Imagen de referencia"
                                       className="w-40 h-40 object-cover rounded-lg border border-pink-200"
                                     />
                                   </div>
                                 )}
-                                {!item.detalle && !item.ruta_imagen_referencia && (
-                                  <p className="text-sm text-gray-400">No se agregó detalle ni imagen de referencia.</p>
-                                )}
+                                {!item.detalle &&
+                                  !item.ruta_imagen_referencia && (
+                                    <p className="text-sm text-gray-400">
+                                      No se agregó detalle ni imagen de
+                                      referencia.
+                                    </p>
+                                  )}
                               </div>
                             )}
                           </div>
@@ -322,35 +514,84 @@ export const CarritoDeCompras = () => {
 
               <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr] lg:items-start">
                 <div className="space-y-2">
-                  <label className="block text-sm font-semibold text-gray-700">Fecha de entrega</label>
-                  <FechaEntregaPicker value={fechaEntrega} onChange={setFechaEntrega} minDaysFromToday={1} />
+                  <label className="block text-sm font-semibold text-gray-700">
+                    Fecha de entrega
+                  </label>
+                  <FechaEntregaPicker
+                    value={fechaEntrega}
+                    onChange={cambiarFecha}
+                    minDaysFromToday={0}
+                    fechaMinima={metodo?.fechaMinima}
+                    soloDiasHabiles={metodo?.soloDiasHabiles}
+                  />
+                  {metodo?.mensaje && (
+                    <p className="text-sm text-gray-700 bg-amber-50 border border-amber-200 rounded-lg p-3 whitespace-pre-line">
+                      {metodo.mensaje}
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-5">
                   <div className="space-y-2">
-                    <label className="block text-sm font-semibold text-gray-700">Método de envío</label>
+                    <label className="block text-sm font-semibold text-gray-700">
+                      Opciones de entrega
+                    </label>
                     <select
                       value={metodoEnvio}
-                      onChange={(e) => setMetodoEnvio(e.target.value)}
+                      onChange={(e) => cambiarMetodo(e.target.value)}
                       className="w-full px-4 py-3 rounded-lg border border-gray-300 bg-white focus:ring-2 focus:ring-[#f57fa6] focus:border-transparent transition-all outline-none"
                     >
-                      <option value="Retiro en domicilio">Retiro en domicilio</option>
-                      <option value="UberFlash">UberFlash</option>
-                      <option value="Metro cerro blanco">Metro Cerro Blanco</option>
-                      <option value="Delivery">Delivery</option>
+                      <option value="" disabled>
+                        Selecciona un método de envío
+                      </option>
+                      {METODOS_ENVIO.map((m) => (
+                        <option key={m.value} value={m.value}>
+                          {m.label}
+                        </option>
+                      ))}
                     </select>
+
+                    {metodo?.mensaje && (
+                      <p className="text-sm text-gray-700 bg-amber-50 border border-amber-200 rounded-lg p-3 whitespace-pre-line">
+                        {metodo.mensaje}
+                      </p>
+                    )}
                   </div>
 
-                  {metodoEnvio !== "Delivery" && (
+                  {metodoEnvio && metodoEnvio !== "Delivery" && (
                     <div className="space-y-2">
-                      <label className="block text-sm font-semibold text-gray-700">Hora de entrega</label>
-                      <input
-                        type="time"
+                      <label className="block text-sm font-semibold text-gray-700">
+                        {metodo?.etiquetaHora ?? "Hora de entrega"}
+                      </label>
+                      <select
                         value={horaRetiro}
                         onChange={(e) => setHoraRetiro(e.target.value)}
                         required
                         className="w-full px-4 py-3 rounded-lg border border-gray-300 bg-white focus:ring-2 focus:ring-[#f57fa6] focus:border-transparent transition-all outline-none"
-                      />
+                      >
+                        <option value="" disabled>
+                          Selecciona una hora
+                        </option>
+                        {HORAS_DIA.map((h) => (
+                          <option
+                            key={h}
+                            value={h}
+                            disabled={!horaDisponible(h, rango)}
+                          >
+                            {h} hrs
+                          </option>
+                        ))}
+                      </select>
+                      {rango && (
+                        <p className="text-xs text-gray-500">
+                          Horario disponible: {rango.desde} a {rango.hasta} hrs
+                          {fechaEntrega?.getDate() === 24 &&
+                          fechaEntrega?.getMonth() === 11 &&
+                          metodo?.horariosEspeciales
+                            ? " (horario especial 24 de diciembre)"
+                            : ""}
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>
@@ -361,11 +602,8 @@ export const CarritoDeCompras = () => {
               <FormularioDireccionEntrega ref={refEntrega} />
             )}
 
-            {sesion && (
-              <FormularioContacto ref={refContacto} />
-            )}
+            {sesion && <FormularioContacto ref={refContacto} />}
           </div>
-
 
           {navidad ? (
             <aside className="mt-2 lg:mt-0 lg:sticky lg:top-6">
@@ -375,6 +613,7 @@ export const CarritoDeCompras = () => {
                 metodoEnvio={metodoEnvio}
                 horaRetiro={horaRetiro}
                 confirmando={confirmando}
+                total={totalNavidad}
                 onConfirmar={manejarConfirmacion}
               />
             </aside>
@@ -397,4 +636,4 @@ export const CarritoDeCompras = () => {
       </div>
     </div>
   );
-}
+};

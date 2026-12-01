@@ -10,13 +10,13 @@ export const useCartFunctions = () => {
 
     const sesion = useUserSession();
 
-    const agregarProductoCarrito = async ({uid,nombre_producto, sabor_nombre, ruta_imagen_referencia, detalle, agregaNombreEdad, tamano, imagen_url, producto_id:id, sabor_id, tamano_id , tipo_formulario, cantidad}: CarritoItem) => {
+    const agregarProductoCarrito = async ({uid,nombre_producto, sabor_nombre, ruta_imagen_referencia, detalle, agregaNombreEdad, tamano, imagen_url, producto_id:id, sabor_id, tamano_id , tipo_formulario, cantidad, selecciones}: CarritoItem) => {
 
         if (!sesion) throw new Error("Debes iniciar sesión");
 
         const {data,error} = await supabase
         .from("carrito_items")
-        .insert({uid,user_id: sesion.user.id, nombre_producto, tamano, sabor_nombre, ruta_imagen_referencia, detalle, agrega_nombre_edad: agregaNombreEdad, imagen_url, producto_id:id, sabor_id, tamano_id, tipo_formulario, cantidad })
+        .insert({uid,user_id: sesion.user.id, nombre_producto, tamano, sabor_nombre, ruta_imagen_referencia, detalle, agrega_nombre_edad: agregaNombreEdad, imagen_url, producto_id:id, sabor_id, tamano_id, tipo_formulario, cantidad, selecciones })
         .single();
 
         if(error)throw error;
@@ -32,14 +32,14 @@ export const useCartFunctions = () => {
         if(error) throw error;
     }
 
-    const actualizarProductoCarrito = async ({uid,nombre_producto, sabor_nombre, ruta_imagen_referencia, detalle, agregaNombreEdad, tamano, imagen_url, producto_id:id, sabor_id, tamano_id, tipo_formulario, cantidad}: CarritoItem) => {
+    const actualizarProductoCarrito = async ({uid,nombre_producto, sabor_nombre, ruta_imagen_referencia, detalle, agregaNombreEdad, tamano, imagen_url, producto_id:id, sabor_id, tamano_id, tipo_formulario, cantidad, selecciones}: CarritoItem) => {
 
 
         if (!sesion) throw new Error("Debes iniciar sesión");
 
         const{error} = await supabase
         .from("carrito_items")
-        .update({uid, nombre_producto, tamano, sabor_nombre, ruta_imagen_referencia, detalle, agrega_nombre_edad: agregaNombreEdad, imagen_url, producto_id:id, sabor_id, tamano_id, tipo_formulario, cantidad })
+        .update({uid, nombre_producto, tamano, sabor_nombre, ruta_imagen_referencia, detalle, agrega_nombre_edad: agregaNombreEdad, imagen_url, producto_id:id, sabor_id, tamano_id, tipo_formulario, cantidad, selecciones })
         .eq("uid", uid)
         .eq("user_id",sesion.user.id);
 

@@ -75,10 +75,23 @@ const insertarPedido = async (usuarioId: string | undefined, contactoId: number 
 }
 
 
-const insertarItemsPedido = async (pedidoID: number, itemsCarrito:CarritoItem[]) => {
-
-    const filas = itemsCarrito.map((item) => ({pedido_id:pedidoID, producto_id:item.producto_id, subtotal:0}));
-
+const insertarItemsPedido = async (
+    pedidoID: number,
+    itemsCarrito: CarritoItem[],
+    precios: Map<number, number>
+) => {
+    const filas = itemsCarrito.map((item) => {
+        if (item.tipo_formulario !== "navidad") {
+            return { pedido_id: pedidoID, producto_id: item.producto_id, subtotal: 0 };
+        }
+        const precio = precios.get(item.producto_id);
+        if (precio === undefined) throw new Error(`Sin precio para el producto ${item.producto_id}`);
+        return {
+            pedido_id: pedidoID,
+            producto_id: item.producto_id,
+            subtotal: unidadesSeleccionadas(item) * precio,
+        };
+    });
     const {data, error} = await supabase
     .from("items_pedido")
     .insert(filas)
@@ -89,7 +102,7 @@ const insertarItemsPedido = async (pedidoID: number, itemsCarrito:CarritoItem[])
     }
 
     return(data)?.map((item) => item.id);
-}
+};
 
 
 const insertarFormulario = async (itemsCarrito: CarritoItem[], idsItemsPedido: number[]| undefined) => {
@@ -127,9 +140,24 @@ const insertarFormulario = async (itemsCarrito: CarritoItem[], idsItemsPedido: n
         detalle: item.detalle
     }));
 
+    const filasNavidad = itemsCarrito
+    .map((item, index) => ({ item, item_pedido_id: idsItemsPedido?.[index] }))
+    .filter(({ item, item_pedido_id }) => item.tipo_formulario === "navidad" && !!item_pedido_id)
+    .map(({ item, item_pedido_id }) => ({
+        item_pedido_id,
+        cantidad: unidadesSeleccionadas(item),
+        selecciones: item.selecciones,
+        detalle: item.detalle,
+    }));
+
 const { error: errorTortas } = await supabase.from("formulario_torta").insert(filasTortas);
 const { error: errorGalletas } = await supabase.from("formulario_galletas").insert(filasGalletas);
 const { error: errorMiniCakes } = await supabase.from("formulario_minicake").insert(filasMiniCakes);
+
+if (filasNavidad.length) {
+    const { error } = await supabase.from("formulario_navidad").insert(filasNavidad);
+    if (error) throw new Error(`Error guardando formulario navidad: ${error.message}`);
+}
 
     if(errorTortas){
         console.error("Error insertando items al formulario tortas:", errorTortas?.message);
@@ -151,6 +179,18 @@ async function asegurarPerfil(userId: string | undefined) {
     .upsert({ id: userId }, { onConflict: "id" });
     if (error) throw new Error(`No se pudo asegurar perfil: ${error.message}, ${error.details}`);
 }
+
+const obtenerPreciosBase = async (productoIds: number[]) => {
+    const { data, error } = await supabase
+        .from("productos")
+        .select("id, precio_base")
+        .in("id", productoIds);
+    if (error) throw new Error(`No se pudieron obtener los precios: ${error.message}`);
+    return new Map<number, number>((data ?? []).map((p) => [p.id, p.precio_base]));
+};
+
+const unidadesSeleccionadas = (item: CarritoItem) =>
+    (item.selecciones ?? []).reduce((suma, s) => suma + s.cantidad, 0);
 
 
 const insertarDetalleEntrega = async (pedidoId: number, datos: DatosEntregaDelivery) => {
@@ -186,9 +226,12 @@ export async function generaSolicitud (itemsCarrito: CarritoItem[], contacto: da
         }
     }
     
+    const idsNavidad = [...new Set(itemsCarrito.filter(i => i.tipo_formulario === "navidad").map(i => i.producto_id))];
+    const precios = idsNavidad.length ? await obtenerPreciosBase(idsNavidad) : new Map<number, number>();
+
 
     const pedidoID = await insertarPedido(usuarioID, contactoId, datosEnvio);
-    const idsItems = await insertarItemsPedido(pedidoID, itemsCarrito);
+    const idsItems = await insertarItemsPedido(pedidoID, itemsCarrito, precios);
     await insertarFormulario(itemsCarrito, idsItems);
 
         if (datosEntrega) {

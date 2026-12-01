@@ -20,10 +20,15 @@ import {
   CheckSquare,
   Square,
   FileSpreadsheet,
+  Trash2,
 } from "lucide-react";
 import { generarPdfEntrega } from "../../utils/pdfEntrega";
-import { obtenerDetallesEntregaPorPedidos } from "../../hooks/useOrders";
+import {
+  obtenerDetallesEntregaPorPedidos,
+  eliminarPedido,
+} from "../../hooks/useOrders";
 import { descargarExcelEntrega } from "../../utils/excelEntrega";
+import { toast } from "react-toastify";
 
 const ESTADO_ESTILOS: Record<EstadoPedido, string> = {
   "En revisión": "bg-amber-100 text-amber-800 border border-amber-300",
@@ -44,16 +49,25 @@ function BadgeEstado({ estado }: { estado: EstadoPedido | null }) {
     </span>
   );
 }
+function fmtFechaEntrega(fecha: string | null | undefined) {
+  if (!fecha) return "—";
+  const [y, m, d] = fecha.slice(0, 10).split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("es-CL", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+}
+
 import { useMemo, useState } from "react";
 
 // utils que ya tienes
 import {
-  fmtFecha,
   openWhatsApp,
   buildWhatsAppHrefFromPedido,
-  fetchItemsPedido,
+  fetchPedidoParaWA,
 } from "../../utils/whatsapp";
-// ^^^ si tu archivo se llama distinto, ajusta la ruta. IMPORTANTE: que `fetchItemsPedido` esté exportado.
+//
 
 export default function PedidosAdminTabla() {
   const { data, cargando, error } = usePedidosAdmin();
@@ -65,6 +79,12 @@ export default function PedidosAdminTabla() {
   const [seleccionados, setSeleccionados] = useState<Set<number>>(new Set());
   const [descargandoZip, setDescargandoZip] = useState(false);
   const [descargandoExcel, setDescargandoExcel] = useState(false);
+
+  const [pedidoAEliminar, setPedidoAEliminar] = useState<PedidoResumen | null>(
+    null,
+  );
+  const [eliminando, setEliminando] = useState(false);
+  const [idsEliminados, setIdsEliminados] = useState<Set<number>>(new Set());
 
   const esDelivery = (p: PedidoResumen) =>
     p.metodo_envio?.toLowerCase() === "delivery";
@@ -80,7 +100,7 @@ export default function PedidosAdminTabla() {
 
   const pedidosFiltrados = useMemo(() => {
     if (!data) return [];
-    let resultado = [...data];
+    let resultado = data.filter((p) => !idsEliminados.has(p.id));
 
     if (busqueda.trim()) {
       const terminoBusqueda = busqueda.toLowerCase().trim();
@@ -115,13 +135,15 @@ export default function PedidosAdminTabla() {
 
     // Ordenar por fecha
     resultado.sort((a, b) => {
-      const aTime = new Date(a.fecha_solicitud ?? a.creado_en ?? 0).getTime();
-      const bTime = new Date(b.fecha_solicitud ?? b.creado_en ?? 0).getTime();
-      return ordenAscendente ? aTime - bTime : bTime - aTime;
+      const aFecha = a.fecha_entrega ?? "";
+      const bFecha = b.fecha_entrega ?? "";
+      return ordenAscendente
+        ? aFecha.localeCompare(bFecha)
+        : bFecha.localeCompare(aFecha);
     });
 
     return resultado;
-  }, [data, busqueda, ordenAscendente]);
+  }, [data, busqueda, ordenAscendente, idsEliminados]);
 
   const idsDeliveryVisibles = useMemo(
     () => pedidosFiltrados.filter(esDelivery).map((p) => p.id),
@@ -138,37 +160,35 @@ export default function PedidosAdminTabla() {
     );
   }
 
+  async function handleConfirmarEliminar() {
+    if (!pedidoAEliminar) return;
+    setEliminando(true);
+    try {
+      await eliminarPedido(pedidoAEliminar.id);
+      setIdsEliminados((prev) => new Set(prev).add(pedidoAEliminar.id));
+      setSeleccionados((prev) => {
+        const nuevo = new Set(prev);
+        nuevo.delete(pedidoAEliminar.id);
+        return nuevo;
+      });
+      toast.success(`Pedido #${pedidoAEliminar.id} eliminado`);
+      setPedidoAEliminar(null);
+    } catch (e) {
+      console.error("Error eliminando el pedido:", e);
+      toast.error("No se pudo eliminar el pedido");
+    } finally {
+      setEliminando(false);
+    }
+  }
+
   async function handleWhatsApp(p: PedidoResumen) {
     try {
       setEnviandoWA(p.id!);
 
-      // 1) Traemos ítems del pedido
-      const rawItems = await fetchItemsPedido(p.id!);
+      const pedido = await fetchPedidoParaWA(p.id!);
+      if (!pedido) return;
 
-      // 2) Adaptamos a lo que espera el builder (nombre_producto, tamano, sabor_nombre, fecha_entrega, metodo_envio)
-      const itemsAdaptados = (rawItems ?? []).map((r: any) => ({
-        nombre_producto: r.nombre_producto ?? "Producto",
-        tipo_formulario: r.tipo_formulario ?? null,
-        tamano: r.tamano ?? null,
-        cantidad: r.cantidad ?? null,
-        sabor_nombre: r.sabor_nombre ?? null,
-        fecha_entrega: r.fecha_entrega ?? null,
-        metodo_envio: r.metodo_envio ?? null,
-        detalle: r.detalle ?? null,
-        ruta_imagen_referencia: r.ruta_imagen_referencia ?? null,
-      }));
-
-      // 3) Armamos el payload que pide buildWhatsAppHrefFromPedido
-      const href = buildWhatsAppHrefFromPedido({
-        id: p.id!,
-        contacto_nombre: p.contacto_nombre,
-        contacto_apellido: p.contacto_apellido,
-        contacto_telefono: p.contacto_telefono,
-        fecha_solicitud: p.fecha_solicitud ?? p.creado_en,
-        items: itemsAdaptados,
-      });
-
-      openWhatsApp(href);
+      openWhatsApp(buildWhatsAppHrefFromPedido(pedido));
     } catch (e) {
       console.error("No se pudo abrir WhatsApp:", e);
     } finally {
@@ -176,7 +196,7 @@ export default function PedidosAdminTabla() {
     }
   }
 
-async function handleDescargarSeleccionados() {
+  async function handleDescargarSeleccionados() {
     if (seleccionados.size === 0) return;
     setDescargandoZip(true);
     try {
@@ -223,41 +243,47 @@ async function handleDescargarSeleccionados() {
     }
   }
 
-async function handleDescargarExcelSeleccionados() {
-  if (seleccionados.size === 0) return;
-  setDescargandoExcel(true);
-  try {
-    const pedidosSeleccionados = pedidosFiltrados.filter((p) => seleccionados.has(p.id));
+  async function handleDescargarExcelSeleccionados() {
+    if (seleccionados.size === 0) return;
+    setDescargandoExcel(true);
+    try {
+      const pedidosSeleccionados = pedidosFiltrados.filter((p) =>
+        seleccionados.has(p.id),
+      );
 
-    const entregasPorPedido = await obtenerDetallesEntregaPorPedidos(
-      pedidosSeleccionados.map((p) => p.id),
-    );
+      const entregasPorPedido = await obtenerDetallesEntregaPorPedidos(
+        pedidosSeleccionados.map((p) => p.id),
+      );
 
-    const filas = pedidosSeleccionados.map((p) => {
-      const entrega = entregasPorPedido.get(p.id);
-      return {
-        pedidoId: p.id,
-        nombre: `${p.contacto_nombre ?? ""} ${p.contacto_apellido ?? ""}`.trim(),
-        telefono: p.contacto_telefono,
-        direccion: entrega?.direccion ?? null,
-        comuna: entrega?.comuna ?? null,
-        calleReferencia: entrega?.calle_referencia ?? null,
-        deptoOCasa: entrega?.depto_o_casa ?? null,
-        observacion: entrega?.observacion ?? null,
-        recibePedidoTitular: entrega?.recibe_pedido_titular ?? true,
-        receptorNombre: entrega?.receptor_nombre ?? null,
-        receptorApellido: entrega?.receptor_apellido ?? null,
-        receptorTelefono: entrega?.receptor_telefono ?? null,
-      };
-    });
+      const filas = pedidosSeleccionados.map((p) => {
+        const entrega = entregasPorPedido.get(p.id);
+        return {
+          pedidoId: p.id,
+          nombre:
+            `${p.contacto_nombre ?? ""} ${p.contacto_apellido ?? ""}`.trim(),
+          telefono: p.contacto_telefono,
+          direccion: entrega?.direccion ?? null,
+          comuna: entrega?.comuna ?? null,
+          calleReferencia: entrega?.calle_referencia ?? null,
+          deptoOCasa: entrega?.depto_o_casa ?? null,
+          observacion: entrega?.observacion ?? null,
+          recibePedidoTitular: entrega?.recibe_pedido_titular ?? true,
+          receptorNombre: entrega?.receptor_nombre ?? null,
+          receptorApellido: entrega?.receptor_apellido ?? null,
+          receptorTelefono: entrega?.receptor_telefono ?? null,
+        };
+      });
 
-    descargarExcelEntrega(filas, `pedidos-delivery-${new Date().toISOString().slice(0, 10)}.xlsx`);
-  } catch (e) {
-    console.error("Error generando el Excel de pedidos:", e);
-  } finally {
-    setDescargandoExcel(false);
+      descargarExcelEntrega(
+        filas,
+        `pedidos-delivery-${new Date().toISOString().slice(0, 10)}.xlsx`,
+      );
+    } catch (e) {
+      console.error("Error generando el Excel de pedidos:", e);
+    } finally {
+      setDescargandoExcel(false);
+    }
   }
-}
 
   if (cargando) {
     return (
@@ -353,7 +379,11 @@ async function handleDescargarExcelSeleccionados() {
           disabled={seleccionados.size === 0 || descargandoExcel}
           className="flex items-center justify-center gap-2 px-6 py-3 bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 transition-all font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {descargandoExcel ? <Loader2 className="w-5 h-5 animate-spin" /> : <FileSpreadsheet className="w-5 h-5" />}
+          {descargandoExcel ? (
+            <Loader2 className="w-5 h-5 animate-spin" />
+          ) : (
+            <FileSpreadsheet className="w-5 h-5" />
+          )}
           Excel {seleccionados.size > 0 ? `(${seleccionados.size})` : ""}
         </button>
       </div>
@@ -400,6 +430,14 @@ async function handleDescargarExcelSeleccionados() {
                 </Link>
                 <div className="flex items-center gap-3">
                   <BadgeEstado estado={p.estado} />
+                  <button
+                    type="button"
+                    onClick={() => setPedidoAEliminar(p)}
+                    title="Eliminar pedido"
+                    className="text-gray-400 hover:text-red-600 transition-colors"
+                  >
+                    <Trash2 className="w-5 h-5" />
+                  </button>
                   {esDelivery(p) && (
                     <button
                       type="button"
@@ -422,10 +460,10 @@ async function handleDescargarExcelSeleccionados() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-xs text-gray-500 font-medium mb-0.5">
-                      Fecha de solicitud
+                      Fecha de entrega
                     </p>
                     <p className="text-sm text-gray-900 font-semibold">
-                      {fmtFecha(p.fecha_solicitud ?? p.creado_en)}
+                      {fmtFechaEntrega(p.fecha_entrega ?? p.creado_en)}
                     </p>
                   </div>
                 </div>
@@ -530,7 +568,7 @@ async function handleDescargarExcelSeleccionados() {
                     <div className="flex items-center gap-2">
                       <Calendar className="w-4 h-4 text-purple-600" />
                       <span className="text-xs font-bold text-gray-700 uppercase tracking-wider">
-                        Fecha Solicitud
+                        Fecha Entrega
                       </span>
                     </div>
                   </th>
@@ -574,6 +612,7 @@ async function handleDescargarExcelSeleccionados() {
                       </span>
                     </div>
                   </th>
+                  <th className="px-4 py-4"></th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
@@ -620,7 +659,7 @@ async function handleDescargarExcelSeleccionados() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span className="text-sm text-gray-700 font-medium">
-                        {fmtFecha(p.fecha_solicitud ?? p.creado_en)}
+                        {fmtFechaEntrega(p.fecha_entrega ?? p.creado_en)}
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
@@ -658,10 +697,65 @@ async function handleDescargarExcelSeleccionados() {
                         {p.hora_retiro ?? "—"}
                       </span>
                     </td>
+                    <td className="px-4 py-4 whitespace-nowrap text-right">
+                      <button
+                        type="button"
+                        onClick={() => setPedidoAEliminar(p)}
+                        title="Eliminar pedido"
+                        className="p-2 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                      >
+                        <Trash2 className="w-5 h-5" />
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+      {pedidoAEliminar && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4"
+          onClick={() => !eliminando && setPedidoAEliminar(null)}
+        >
+          <div
+            className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-md"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-14 h-14 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+              <Trash2 className="w-7 h-7 text-red-600" />
+            </div>
+            <h3 className="text-xl font-bold text-gray-800 text-center mb-2">
+              ¿Eliminar pedido #{pedidoAEliminar.id}?
+            </h3>
+            <p className="text-gray-600 text-center text-sm mb-6">
+              Se eliminará el pedido de{" "}
+              <span className="font-semibold">
+                {`${pedidoAEliminar.contacto_nombre ?? ""} ${pedidoAEliminar.contacto_apellido ?? ""}`.trim() ||
+                  "este cliente"}
+              </span>
+              . Esta acción no se puede deshacer.
+            </p>
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={() => setPedidoAEliminar(null)}
+                disabled={eliminando}
+                className="flex-1 px-4 py-3 rounded-xl border-2 border-gray-200 font-semibold text-gray-700 hover:bg-gray-50 transition-all disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmarEliminar}
+                disabled={eliminando}
+                className="flex-1 px-4 py-3 rounded-xl bg-red-600 text-white font-semibold hover:bg-red-700 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                {eliminando && <Loader2 className="w-5 h-5 animate-spin" />}
+                {eliminando ? "Eliminando..." : "Eliminar"}
+              </button>
+            </div>
           </div>
         </div>
       )}
