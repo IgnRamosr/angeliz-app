@@ -4,7 +4,7 @@ import { CardProducto } from "../componentes/ModuloCliente/CardProducto";
 import { Loader2, AlertCircle, Sparkles } from "lucide-react";
 import { esTemporadaNavidena } from "../utils/temaNavidad";
 import { HeroNavidad } from "../componentes/ModuloCliente/HeroNavidad";
-import heroPrincipal from "../assets/imagenes/navidadHero.png";
+import heroPrincipal from "../assets/imagenes/NavidadHero.png";
 import santa from "../assets/imagenes/canelaNavidad.png";
 import reno from "../assets/imagenes/canelaReno1.png";
 import duende from "../assets/imagenes/canelaDuende.png";
