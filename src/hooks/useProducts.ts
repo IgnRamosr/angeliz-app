@@ -20,7 +20,7 @@ const [productos, setProductos] = useState<Producto[]>([]);
             );
 
             if(error){
-                console.log('Error al obtener los productos', error)
+                console.error('Error al obtener los productos', error)
             }else{
                 setProductos(data as Producto[]);
             }

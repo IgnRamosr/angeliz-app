@@ -81,7 +81,6 @@ export default function AdminPedidoDetalle() {
         const { cabecera, items } = await obtenerPedidoDetalleAdmin(pedidoId);
         setCabecera(cabecera);
         setItems(items);
-        console.log(items);
         setEstado(cabecera?.estado ?? null);
       } catch (e: any) {
         setError(e?.message ?? "Error cargando detalle");
@@ -96,6 +95,7 @@ export default function AdminPedidoDetalle() {
     setGuardandoEstado(true);
     try {
       await actualizarEstadoPedido(pedidoId, estado);
+      setCabecera((c: any) => (c ? { ...c, estado } : c));
 
       supabase.functions
         .invoke("enviar-email-estado", {
@@ -299,7 +299,10 @@ export default function AdminPedidoDetalle() {
             <div className="flex flex-wrap items-center gap-3">
               <select
                 value={estado ?? ""}
-                onChange={(e) => setEstado(e.target.value as EstadoPedido)}
+                onChange={(e) => {
+                  setEstado(e.target.value as EstadoPedido);
+                  setEstadoGuardado(false);
+                }}
                 className={`px-4 py-2 rounded-xl border-2 font-semibold text-sm transition-all focus:outline-none focus:ring-2 focus:ring-[#6F2521]/20 ${estado ? ESTADO_ESTILOS[estado] : "border-gray-200 text-gray-500"}`}
               >
                 {ESTADOS.map((e) => (

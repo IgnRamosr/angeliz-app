@@ -3,7 +3,7 @@ import { useEffect } from "react"
 import { BarraNavegacion } from "../componentes/Navegacion/BarraNavegacion"
 import { supabase } from "../supabase/supabaseClient"
 import {esTemporadaNavidena} from "../utils/temaNavidad"
-// import { PiePagina } from "../componentes/PiePagina"
+import  Footer  from "../componentes/Otros/Footer"
 
 export const MenuPrincipal = () => {
 
@@ -29,7 +29,7 @@ export const MenuPrincipal = () => {
     <main className="flex-grow">
       <Outlet/>
     </main>
-    {/* <PiePagina/> */}
+    <Footer/>
     </div>
   )
 }
