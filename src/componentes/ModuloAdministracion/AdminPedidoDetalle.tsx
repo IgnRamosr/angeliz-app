@@ -4,6 +4,11 @@ import { useEffect, useMemo, useState } from "react";
 import {
   actualizarEstadoPedido,
   obtenerPedidoDetalleAdmin,
+  eliminarItemPedido,
+  modificarItemPedido,
+  obtenerOpcionesEdicion,
+  obtenerCatalogoProductos,
+  agregarItemPedido
 } from "../../hooks/useOrders";
 import { descargarPdfEntrega } from "../../utils/pdfEntrega";
 import type { EstadoPedido } from "../../assets/types-interfaces/types";
@@ -27,7 +32,15 @@ import {
   FileDown,
   Gift,
   Receipt,
+  Pencil,
+  Trash2,
+  Plus,
+  X,
 } from "lucide-react";
+
+import { NavidadCampos } from "../../componentes/ModuloCliente/FormularioNavidad";
+import type { DatosNavidad } from "../../componentes/ModuloCliente/FormularioNavidad";
+import type { SeleccionOpcion } from "../../assets/types-interfaces/interfaces";
 
 const ESTADOS: EstadoPedido[] = [
   "En revisión",
@@ -60,6 +73,205 @@ import {
 import { importarImagenReferenciaPorRuta } from "../../hooks/useUploadImageSupabase";
 import { ymd } from "../../utils/fechas";
 import { supabase } from "../../supabase/supabaseClient";
+import { toast } from "react-toastify";
+
+
+const ESTADOS_EDITABLES: EstadoPedido[] = [
+  "En revisión",
+  "Contactado",
+  "Confirmado",
+];
+
+
+
+function BotonesItem({
+  onEditar,
+  onEliminar,
+  disabledEliminar,
+}: {
+  onEditar: () => void;
+  onEliminar: () => void;
+  disabledEliminar: boolean;
+}) {
+  return (
+    <div className="ml-auto flex items-center flex-shrink-0">
+      <button
+        type="button"
+        onClick={onEditar}
+        title="Editar ítem"
+        className="p-2 rounded-lg text-gray-400 hover:text-[#6F2521] hover:bg-pink-50 transition-colors"
+      >
+        <Pencil className="w-5 h-5" />
+      </button>
+      <button
+        type="button"
+        onClick={onEliminar}
+        disabled={disabledEliminar}
+        title={disabledEliminar ? "El pedido debe tener al menos un ítem" : "Quitar ítem"}
+        className="p-2 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-gray-400 disabled:hover:bg-transparent"
+      >
+        <Trash2 className="w-5 h-5" />
+      </button>
+    </div>
+  );
+}
+
+function aSeleccionesOpcion(raw: unknown): SeleccionOpcion[] {
+  let arr: any = raw;
+  if (typeof raw === "string") {
+    try {
+      arr = JSON.parse(raw);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(arr)) return [];
+  return arr
+    .filter((s) => s && s.opcion_id != null)
+    .map((s) => ({
+      opcion_id: s.opcion_id,
+      nombre: s.nombre ?? s.label ?? "",
+      cantidad: Number(s.cantidad ?? 0),
+    }));
+}
+
+function ModalEditarNavidad({
+  item,
+  enviando,
+  onGuardar,
+  onCerrar,
+}: {
+  item: any;
+  enviando: boolean;
+  onGuardar: (datos: DatosNavidad) => void;
+  onCerrar: () => void;
+}) {
+  const iniciales = useMemo(
+    () => aSeleccionesOpcion(item.selecciones_navidad),
+    [item],
+  );
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4"
+      onClick={() => !enviando && onCerrar()}
+    >
+      <div
+        className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <NavidadCampos
+          productoId={item.producto_id}
+          nombre={item.producto_nombre ?? ""}
+          precio={precioUnitario(item) ?? 0}
+          seleccionesIniciales={iniciales}
+          titulo="Editar ítem"
+          textoBoton="Guardar cambios"
+          enviando={enviando}
+          onSubmit={onGuardar}
+          onCancelar={onCerrar}
+          className="p-6 md:p-8 text-[#3b1a1f]"
+        />
+      </div>
+    </div>
+  );
+}
+
+type ProductoCatalogo = {
+  id: number;
+  nombre: string;
+  tipo_formulario: string;
+  precio_base: number | null;
+};
+
+function ModalAgregarProducto({
+  enviando,
+  onGuardarNavidad,
+  onCerrar,
+}: {
+  enviando: boolean;
+  onGuardarNavidad: (producto: ProductoCatalogo, datos: DatosNavidad) => void;
+  onCerrar: () => void;
+}) {
+  const [catalogo, setCatalogo] = useState<ProductoCatalogo[]>([]);
+  const [cargando, setCargando] = useState(true);
+  const [elegido, setElegido] = useState<ProductoCatalogo | null>(null);
+
+  useEffect(() => {
+    obtenerCatalogoProductos()
+      .then(setCatalogo)
+      .catch((e) => toast.error(e?.message ?? "No se pudo cargar el catálogo"))
+      .finally(() => setCargando(false));
+  }, []);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4"
+      onClick={() => !enviando && onCerrar()}
+    >
+      <div
+        className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {!elegido ? (
+          <div className="p-6 md:p-8">
+            <h3 className="text-xl font-bold text-gray-800 mb-4">
+              Agregar producto
+            </h3>
+
+            {cargando ? (
+              <div className="flex justify-center py-8">
+                <Loader2 className="w-6 h-6 animate-spin text-[#6F2521]" />
+              </div>
+            ) : (
+              <ul className="space-y-2">
+                {catalogo.map((p) => {
+                  const soportado = p.tipo_formulario === "navidad"; // por ahora
+                  return (
+                    <li key={p.id}>
+                      <button
+                        type="button"
+                        disabled={!soportado}
+                        onClick={() => setElegido(p)}
+                        className="w-full flex items-center justify-between px-4 py-3 rounded-xl border-2 border-gray-200 text-left hover:border-[#6F2521] transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-gray-200"
+                      >
+                        <span className="font-medium text-gray-800">{p.nombre}</span>
+                        <span className="text-xs text-gray-500">
+                          {soportado ? p.tipo_formulario : "próximamente"}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            <button
+              type="button"
+              onClick={onCerrar}
+              className="mt-5 w-full px-4 py-3 rounded-xl border-2 border-gray-200 font-semibold text-gray-700 hover:bg-gray-50"
+            >
+              Cancelar
+            </button>
+          </div>
+        ) : (
+          <NavidadCampos
+            productoId={elegido.id}
+            nombre={elegido.nombre}
+            precio={elegido.precio_base ?? 0}
+            titulo={`Agregar: ${elegido.nombre}`}
+            textoBoton="Agregar al pedido"
+            textoEnviando="Agregando..."
+            enviando={enviando}
+            onSubmit={(datos) => onGuardarNavidad(elegido, datos)}
+            onCancelar={() => setElegido(null)}
+            className="p-6 md:p-8 text-[#3b1a1f]"
+          />
+        )}
+      </div>
+    </div>
+  );
+}
 
 export default function AdminPedidoDetalle() {
   const { id } = useParams();
@@ -74,6 +286,74 @@ export default function AdminPedidoDetalle() {
   const [estado, setEstado] = useState<EstadoPedido | null>(null);
   const [guardandoEstado, setGuardandoEstado] = useState(false);
   const [estadoGuardado, setEstadoGuardado] = useState(false);
+  const [modoEdicion, setModoEdicion] = useState(false);
+  const [itemAEliminar, setItemAEliminar] = useState<any>(null);
+  const [eliminandoItem, setEliminandoItem] = useState(false);
+  const [itemAEditar, setItemAEditar] = useState<any>(null);
+  const [form, setForm] = useState<Record<string, any>>({});
+  const [opciones, setOpciones] = useState<{
+    sabores: { id: number; nombre: string }[];
+    tamanos: { id: number; tamano: string }[];
+  }>({ sabores: [], tamanos: [] });
+  const [guardandoEdicion, setGuardandoEdicion] = useState(false);
+  const [agregando, setAgregando] = useState(false);
+  const [guardandoNuevo, setGuardandoNuevo] = useState(false);
+  const [huboCambios, setHuboCambios] = useState(false);
+  const [confirmandoFin, setConfirmandoFin] = useState(false);
+  const [notificando, setNotificando] = useState(false);
+
+
+  async function handleAgregarNavidad(
+    producto: ProductoCatalogo,
+    { selecciones, cantidad, detalle }: DatosNavidad,
+  ) {
+    setGuardandoNuevo(true);
+    try {
+      await agregarItemPedido(
+        pedidoId,
+        producto.id,
+        { selecciones, cantidad, detalle },
+        Math.round((producto.precio_base ?? 0) * cantidad),
+      );
+      const { items: actualizados } = await obtenerPedidoDetalleAdmin(pedidoId);
+      setItems(actualizados);
+      setHuboCambios(true);
+      toast.success("Producto agregado al pedido");
+      setAgregando(false);
+    } catch (e: any) {
+      toast.error(e?.message ?? "No se pudo agregar el producto");
+    } finally {
+      setGuardandoNuevo(false);
+    }
+  }
+
+  async function handleGuardarEdicion() {
+    if (!itemAEditar) return;
+    setGuardandoEdicion(true);
+    try {
+      const datos: Record<string, unknown> = { ...form };
+      // los selects vacíos se envían como null
+      for (const k of ["tamano_id", "sabor_id"]) {
+        if (k in datos) datos[k] = datos[k] === "" ? null : Number(datos[k]);
+      }
+      if ("cantidad" in datos) datos.cantidad = Number(datos.cantidad);
+      // en torta y minicake un detalle vacío se guarda como null
+      if (itemAEditar.tipo_formulario !== "galletas" && datos.detalle === "") {
+        datos.detalle = null;
+      }
+
+      await modificarItemPedido(itemAEditar.item_id, datos);
+      const { items: actualizados } = await obtenerPedidoDetalleAdmin(pedidoId);
+      setItems(actualizados);
+      setHuboCambios(true);
+      toast.success("Ítem actualizado");
+      setItemAEditar(null);
+    } catch (e: any) {
+      toast.error(e?.message ?? "No se pudo actualizar el ítem");
+    } finally {
+      setGuardandoEdicion(false);
+    }
+  }
 
   useEffect(() => {
     (async () => {
@@ -164,6 +444,93 @@ export default function AdminPedidoDetalle() {
     });
   }, [cabecera, items]);
 
+  // Usa el estado guardado (cabecera), no el del selector sin guardar
+  const puedeEditar =
+    !!cabecera && ESTADOS_EDITABLES.includes(cabecera.estado as EstadoPedido);
+  const editando = modoEdicion && puedeEditar;
+
+  async function handleConfirmarEliminarItem() {
+    if (!itemAEliminar) return;
+    setEliminandoItem(true);
+    try {
+      await eliminarItemPedido(itemAEliminar.item_id);
+      const { items: itemsActualizados } =
+        await obtenerPedidoDetalleAdmin(pedidoId);
+      setItems(itemsActualizados);
+      setHuboCambios(true);
+      toast.success("Ítem eliminado");
+      setItemAEliminar(null);
+    } catch (e: any) {
+      toast.error(e?.message ?? "No se pudo eliminar el ítem");
+    } finally {
+      setEliminandoItem(false);
+    }
+  }
+  function handleClickEdicion() {
+    if (!editando) {
+      setModoEdicion(true);
+      return;
+    }
+    // Si no cambió nada, sale sin preguntar
+    if (huboCambios) setConfirmandoFin(true);
+    else setModoEdicion(false);
+  }
+
+  function cerrarEdicion() {
+    setModoEdicion(false);
+    setHuboCambios(false);
+    setConfirmandoFin(false);
+  }
+
+  async function terminarYNotificar() {
+    setNotificando(true);
+    try {
+      const { error } = await supabase.functions.invoke("notificar-telegram", {
+        body: { pedidoId, actualizado: true },
+      });
+      if (error) throw error;
+      toast.success("Notificación enviada a Telegram");
+      cerrarEdicion();
+    } catch (e: any) {
+      // Se queda en el modal para poder reintentar
+      toast.error(e?.message ?? "No se pudo enviar a Telegram");
+    } finally {
+      setNotificando(false);
+    }
+  }
+  async function handleGuardarNavidad({
+    selecciones,
+    cantidad,
+    detalle,
+  }: DatosNavidad) {
+    if (!itemAEditar) return;
+    setGuardandoEdicion(true);
+    try {
+      // Se conserva el precio unitario con el que se hizo el pedido
+      const precio = precioUnitario(itemAEditar) ?? 0;
+      await modificarItemPedido(itemAEditar.item_id, {
+        selecciones,
+        cantidad,
+        detalle,
+        subtotal: Math.round(precio * cantidad),
+      });
+      const { items: actualizados } = await obtenerPedidoDetalleAdmin(pedidoId);
+      setItems(actualizados);
+      setHuboCambios(true);
+      toast.success("Ítem actualizado");
+      setItemAEditar(null);
+    } catch (e: any) {
+      toast.error(e?.message ?? "No se pudo actualizar el ítem");
+    } finally {
+      setGuardandoEdicion(false);
+    }
+  }
+
+  const fechaHoy = new Date().toLocaleString("es-CL", {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+
   // Estados de carga y error
   if (cargando) {
     return (
@@ -230,6 +597,37 @@ export default function AdminPedidoDetalle() {
         </div>
       </div>
     );
+  }
+
+  async function abrirEdicion(it: any) {
+    if (it.tipo_formulario === "navidad") {
+      setItemAEditar(it);
+      return; // Navidad no necesita cargar sabores ni tamaños
+    }
+
+    const base: Record<string, any> = {};
+    if (it.tipo_formulario === "torta") {
+      base.tamano_id = it.tamano_id ?? "";
+      base.sabor_id = it.sabor_id ?? "";
+      base.agregar_nombre_edad = !!it.agregar_nombre_edad;
+      base.detalle = it.detalle ?? "";
+    } else if (it.tipo_formulario === "minicake") {
+      base.sabor_id = it.sabor_id ?? "";
+      base.detalle = it.detalle_minicake ?? "";
+    } else if (it.tipo_formulario === "galletas") {
+      base.cantidad = it.cantidad ?? 1;
+      base.detalle = it.detalle_galletas ?? "";
+    } else if (it.tipo_formulario === "navidad") {
+      base.cantidad = it.cantidad_navidad ?? 1;
+      base.detalle = it.detalle_navidad ?? "";
+    }
+    setForm(base);
+    setItemAEditar(it);
+    try {
+      setOpciones(await obtenerOpcionesEdicion(it.producto_id ?? null));
+    } catch (e: any) {
+      toast.error(e?.message ?? "No se pudieron cargar las opciones");
+    }
   }
 
   return (
@@ -328,6 +726,32 @@ export default function AdminPedidoDetalle() {
                   "Guardar estado"
                 )}
               </button>
+              {puedeEditar && (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleClickEdicion}
+                    className={`inline-flex items-center gap-2 px-5 py-2 rounded-xl font-semibold text-sm border-2 transition-all ${editando
+                      ? "bg-[#6F2521]/10 border-[#6F2521] text-[#6F2521]"
+                      : "bg-white border-gray-200 text-gray-700 hover:border-[#6F2521] hover:text-[#6F2521]"
+                      }`}
+                  >
+                    <Pencil className="w-4 h-4" />
+                    {editando ? "Terminar edición" : "Editar pedido"}
+                  </button>
+
+                  {editando && (
+                    <button
+                      type="button"
+                      onClick={() => setAgregando(true)}
+                      className="inline-flex items-center gap-2 px-5 py-2 rounded-xl font-semibold text-sm border-2 bg-white border-gray-200 text-gray-700 hover:border-[#6F2521] hover:text-[#6F2521] transition-all"
+                    >
+                      <Plus className="w-4 h-4" />
+                      Agregar producto
+                    </button>
+                  )}
+                </>
+              )}
             </div>
           </div>
 
@@ -425,8 +849,8 @@ export default function AdminPedidoDetalle() {
                     <p className="font-semibold text-gray-800">
                       {cabecera.fecha_entrega
                         ? new Date(cabecera.fecha_entrega).toLocaleDateString(
-                            "es-CL",
-                          )
+                          "es-CL",
+                        )
                         : "—"}
                     </p>
                   </div>
@@ -518,6 +942,13 @@ export default function AdminPedidoDetalle() {
                                   <span className="font-medium text-gray-800">
                                     {it.producto_nombre ?? "—"}
                                   </span>
+                                  {editando && (
+                                    <BotonesItem
+                                      disabledEliminar={items.length <= 1}
+                                      onEliminar={() => setItemAEliminar(it)}
+                                      onEditar={() => abrirEdicion(it)}
+                                    />
+                                  )}
                                 </div>
                               </td>
                               <td className="p-4">
@@ -600,6 +1031,13 @@ export default function AdminPedidoDetalle() {
                             <h3 className="font-semibold text-gray-800 text-lg truncate">
                               {it.producto_nombre ?? "—"}
                             </h3>
+                            {editando && (
+                              <BotonesItem
+                                disabledEliminar={items.length <= 1}
+                                onEliminar={() => setItemAEliminar(it)}
+                                onEditar={() => abrirEdicion(it)}
+                              />
+                            )}
                           </div>
                           <div className="p-4 space-y-3">
                             {[
@@ -733,6 +1171,13 @@ export default function AdminPedidoDetalle() {
                                   <span className="font-medium text-gray-800">
                                     {it.producto_nombre ?? "—"}
                                   </span>
+                                  {editando && (
+                                    <BotonesItem
+                                      disabledEliminar={items.length <= 1}
+                                      onEliminar={() => setItemAEliminar(it)}
+                                      onEditar={() => abrirEdicion(it)}
+                                    />
+                                  )}
                                 </div>
                               </td>
                               <td className="p-4">
@@ -797,6 +1242,13 @@ export default function AdminPedidoDetalle() {
                             <h3 className="font-semibold text-gray-800 text-lg truncate">
                               {it.producto_nombre ?? "—"}
                             </h3>
+                            {editando && (
+                              <BotonesItem
+                                disabledEliminar={items.length <= 1}
+                                onEliminar={() => setItemAEliminar(it)}
+                                onEditar={() => abrirEdicion(it)}
+                              />
+                            )}
                           </div>
                           <div className="p-4 space-y-3">
                             {[
@@ -915,7 +1367,15 @@ export default function AdminPedidoDetalle() {
                                   <span className="font-medium text-gray-800">
                                     {it.producto_nombre ?? "—"}
                                   </span>
+                                  {editando && (
+                                    <BotonesItem
+                                      disabledEliminar={items.length <= 1}
+                                      onEliminar={() => setItemAEliminar(it)}
+                                      onEditar={() => abrirEdicion(it)}
+                                    />
+                                  )}
                                 </div>
+
                               </td>
                               <td className="p-4">
                                 <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-purple-50 text-purple-700 rounded-lg text-sm font-medium">
@@ -979,6 +1439,13 @@ export default function AdminPedidoDetalle() {
                             <h3 className="font-semibold text-gray-800 text-lg truncate">
                               {it.producto_nombre ?? "—"}
                             </h3>
+                            {editando && (
+                              <BotonesItem
+                                disabledEliminar={items.length <= 1}
+                                onEliminar={() => setItemAEliminar(it)}
+                                onEditar={() => abrirEdicion(it)}
+                              />
+                            )}
                           </div>
                           <div className="p-4 space-y-3">
                             {[
@@ -1099,6 +1566,13 @@ export default function AdminPedidoDetalle() {
                                     <span className="font-medium text-gray-800">
                                       {it.producto_nombre ?? "—"}
                                     </span>
+                                    {editando && (
+                                      <BotonesItem
+                                        disabledEliminar={items.length <= 1}
+                                        onEliminar={() => setItemAEliminar(it)}
+                                        onEditar={() => abrirEdicion(it)}
+                                      />
+                                    )}
                                   </div>
                                 </td>
                                 <td className="p-4">
@@ -1174,6 +1648,13 @@ export default function AdminPedidoDetalle() {
                               <h3 className="font-semibold text-gray-800 text-lg truncate">
                                 {it.producto_nombre ?? "—"}
                               </h3>
+                              {editando && (
+                                <BotonesItem
+                                  disabledEliminar={items.length <= 1}
+                                  onEliminar={() => setItemAEliminar(it)}
+                                  onEditar={() => abrirEdicion(it)}
+                                />
+                              )}
                             </div>
                             <div className="p-4 space-y-3">
                               <div className="flex items-center justify-between">
@@ -1234,7 +1715,6 @@ export default function AdminPedidoDetalle() {
                 </div>
               )}
               {/* ── RESUMEN DE PAGO ── */}
-              {/* ── RESUMEN DE PAGO ── */}
               {items.some((it) => it.subtotal != null) && (
                 <div className="rounded-xl border border-gray-200 overflow-hidden">
                   <div className="bg-gray-50 px-4 py-3 border-b border-gray-200">
@@ -1269,7 +1749,7 @@ export default function AdminPedidoDetalle() {
                           const descuadra =
                             it.subtotal != null &&
                             Math.round(esperado) !==
-                              Math.round(Number(it.subtotal));
+                            Math.round(Number(it.subtotal));
                           return (
                             <tr key={it.item_id}>
                               <td className="px-4 py-3 text-gray-700">
@@ -1389,6 +1869,230 @@ export default function AdminPedidoDetalle() {
                 className="w-full bg-gradient-to-r from-pink-500 to-purple-600 text-white font-semibold py-3 rounded-lg hover:shadow-lg transition-all duration-300 transform hover:scale-[1.02] active:scale-[0.98]"
               >
                 Cerrar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {itemAEliminar && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4"
+          onClick={() => !eliminandoItem && setItemAEliminar(null)}
+        >
+          <div
+            className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-md"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-14 h-14 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+              <Trash2 className="w-7 h-7 text-red-600" />
+            </div>
+            <h3 className="text-xl font-bold text-gray-800 text-center mb-2">
+              ¿Quitar este ítem?
+            </h3>
+            <p className="text-gray-600 text-center text-sm mb-6">
+              Se quitará{" "}
+              <span className="font-semibold">
+                {itemAEliminar.producto_nombre ?? "el producto"}
+              </span>{" "}
+              del pedido #{cabecera.pedido_id}, junto con su imagen de referencia.
+              Esta acción no se puede deshacer.
+            </p>
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={() => setItemAEliminar(null)}
+                disabled={eliminandoItem}
+                className="flex-1 px-4 py-3 rounded-xl border-2 border-gray-200 font-semibold text-gray-700 hover:bg-gray-50 transition-all disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmarEliminarItem}
+                disabled={eliminandoItem}
+                className="flex-1 px-4 py-3 rounded-xl bg-red-600 text-white font-semibold hover:bg-red-700 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                {eliminandoItem && <Loader2 className="w-5 h-5 animate-spin" />}
+                {eliminandoItem ? "Quitando..." : "Quitar"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {itemAEditar && itemAEditar.tipo_formulario === "navidad" && (
+        <ModalEditarNavidad
+          item={itemAEditar}
+          enviando={guardandoEdicion}
+          onGuardar={handleGuardarNavidad}
+          onCerrar={() => setItemAEditar(null)}
+        />
+      )}
+      {itemAEditar && itemAEditar.tipo_formulario !== "navidad" && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4"
+          onClick={() => !guardandoEdicion && setItemAEditar(null)}
+        >
+          <div
+            className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-xl font-bold text-gray-800 mb-1">Editar ítem</h3>
+            <p className="text-sm text-gray-500 mb-5">
+              {itemAEditar.producto_nombre ?? "Producto"}
+            </p>
+
+            <div className="space-y-4">
+              {itemAEditar.tipo_formulario === "torta" && (
+                <>
+                  <label className="block text-sm font-medium text-gray-700">
+                    Tamaño
+                    <select
+                      value={form.tamano_id ?? ""}
+                      onChange={(e) => setForm((f) => ({ ...f, tamano_id: e.target.value }))}
+                      className="mt-1 w-full px-3 py-2 border-2 border-gray-200 rounded-xl"
+                    >
+                      <option value="">— Sin tamaño —</option>
+                      {opciones.tamanos.map((t) => (
+                        <option key={t.id} value={t.id}>{t.tamano}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
+                    <input
+                      type="checkbox"
+                      checked={!!form.agregar_nombre_edad}
+                      onChange={(e) =>
+                        setForm((f) => ({ ...f, agregar_nombre_edad: e.target.checked }))
+                      }
+                    />
+                    Personalizado (nombre y edad)
+                  </label>
+                </>
+              )}
+
+              {(itemAEditar.tipo_formulario === "torta" ||
+                itemAEditar.tipo_formulario === "minicake") && (
+                  <label className="block text-sm font-medium text-gray-700">
+                    Sabor
+                    <select
+                      value={form.sabor_id ?? ""}
+                      onChange={(e) => setForm((f) => ({ ...f, sabor_id: e.target.value }))}
+                      className="mt-1 w-full px-3 py-2 border-2 border-gray-200 rounded-xl"
+                    >
+                      <option value="">— Sin sabor —</option>
+                      {opciones.sabores.map((s) => (
+                        <option key={s.id} value={s.id}>{s.nombre}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+
+              {(itemAEditar.tipo_formulario === "galletas" ||
+                itemAEditar.tipo_formulario === "navidad") && (
+                  <label className="block text-sm font-medium text-gray-700">
+                    Cantidad
+                    <input
+                      type="number"
+                      min={1}
+                      value={form.cantidad ?? 1}
+                      onChange={(e) => setForm((f) => ({ ...f, cantidad: e.target.value }))}
+                      className="mt-1 w-full px-3 py-2 border-2 border-gray-200 rounded-xl"
+                    />
+                  </label>
+                )}
+
+              <label className="block text-sm font-medium text-gray-700">
+                Detalle
+                <textarea
+                  rows={4}
+                  value={form.detalle ?? ""}
+                  onChange={(e) => setForm((f) => ({ ...f, detalle: e.target.value }))}
+                  className="mt-1 w-full px-3 py-2 border-2 border-gray-200 rounded-xl"
+                />
+              </label>
+            </div>
+
+            <div className="flex gap-3 mt-6">
+              <button
+                type="button"
+                onClick={() => setItemAEditar(null)}
+                disabled={guardandoEdicion}
+                className="flex-1 px-4 py-3 rounded-xl border-2 border-gray-200 font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleGuardarEdicion}
+                disabled={guardandoEdicion}
+                className="flex-1 px-4 py-3 rounded-xl bg-[#6F2521] text-white font-semibold hover:bg-[#5a1e1a] disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                {guardandoEdicion && <Loader2 className="w-5 h-5 animate-spin" />}
+                {guardandoEdicion ? "Guardando..." : "Guardar"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {agregando && (
+        <ModalAgregarProducto
+          enviando={guardandoNuevo}
+          onGuardarNavidad={handleAgregarNavidad}
+          onCerrar={() => setAgregando(false)}
+        />
+      )}
+      {confirmandoFin && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4"
+          onClick={() => !notificando && setConfirmandoFin(false)}
+        >
+          <div
+            className="relative bg-white rounded-2xl shadow-2xl p-6 w-full max-w-md"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setConfirmandoFin(false)}
+              disabled={notificando}
+              aria-label="Cerrar y seguir editando"
+              className="absolute top-3 right-3 p-2 rounded-full text-gray-400 hover:bg-gray-100 disabled:opacity-50"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <h3 className="text-xl font-bold text-gray-800 mb-2">
+              ¿Enviar la actualización a Telegram?
+            </h3>
+            <p className="text-gray-600 text-sm mb-6">
+              Se enviará el pedido #{cabecera.pedido_id} con los cambios y el
+              mensaje "Pedido actualizado el {fechaHoy}".
+            </p>
+
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={terminarYNotificar}
+                disabled={notificando}
+                className="px-4 py-3 rounded-xl bg-[#6F2521] text-white font-semibold hover:bg-[#5a1e1a] disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                {notificando && <Loader2 className="w-5 h-5 animate-spin" />}
+                {notificando ? "Enviando..." : "Terminar y enviar a Telegram"}
+              </button>
+              <button
+                type="button"
+                onClick={cerrarEdicion}
+                disabled={notificando}
+                className="px-4 py-3 rounded-xl border-2 border-gray-200 font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+              >
+                Terminar sin enviar
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmandoFin(false)}
+                disabled={notificando}
+                className="px-4 py-3 rounded-xl font-semibold text-gray-500 hover:bg-gray-50 disabled:opacity-50"
+              >
+                Seguir editando
               </button>
             </div>
           </div>
