@@ -133,14 +133,8 @@ export default function PedidosAdminTabla() {
       });
     }
 
-    // Ordenar por fecha
-    resultado.sort((a, b) => {
-      const aFecha = a.fecha_entrega ?? "";
-      const bFecha = b.fecha_entrega ?? "";
-      return ordenAscendente
-        ? aFecha.localeCompare(bFecha)
-        : bFecha.localeCompare(aFecha);
-    });
+    // Ordenar por id
+    resultado.sort((a, b) => (ordenAscendente ? a.id - b.id : b.id - a.id));
 
     return resultado;
   }, [data, busqueda, ordenAscendente, idsEliminados]);
@@ -619,8 +613,9 @@ export default function PedidosAdminTabla() {
                 {pedidosFiltrados.map((p, i) => (
                   <tr
                     key={p.id}
-                    className={`transition-all duration-200 hover:bg-gradient-to-r hover:from-pink-50 hover:to-purple-50 ${i % 2 === 0 ? "bg-white" : "bg-gray-50"
-                      }`}
+                    className={`transition-all duration-200 hover:bg-gradient-to-r hover:from-pink-50 hover:to-purple-50 ${
+                      i % 2 === 0 ? "bg-white" : "bg-gray-50"
+                    }`}
                   >
                     <td className="px-4 py-4">
                       {esDelivery(p) ? (
