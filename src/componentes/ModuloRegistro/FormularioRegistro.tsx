@@ -28,9 +28,7 @@ export const FormularioRegistro = () => {
 
     //Adaptador para el campo teléfono
     const adaptadorInputTelefono = (valor: string) => {
-    actualizarCambiosFormulario({
-    target: { id: "telefono", value: valor },
-    } as React.ChangeEvent<HTMLInputElement>);
+        actualizarCambiosFormulario({ target: { id: "telefono", value: valor } });
     };
 
     const redirigir = useNavigate();
