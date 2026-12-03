@@ -200,6 +200,7 @@ const insertarDetalleEntrega = async (pedidoId: number, datos: DatosEntregaDeliv
         comuna: datos.comuna,
         calle_referencia: datos.calleReferencia?.trim() || null,
         depto_o_casa: datos.deptoOCasa,
+        numero_departamento: datos.numeroDepto,
         observacion: datos.observacion?.trim() || null,
         recibe_pedido_titular: datos.recibePedidoTitular,
         receptor_nombre: datos.recibePedidoTitular ? null : datos.receptorNombre,

@@ -78,6 +78,6 @@ export type Subcategoria = { id: number; nombre: string, visible: boolean };
 
 export type Grupo = { subcategoria: Subcategoria; productos: Producto[] };
 
-export type DatosEntregaDelivery = { direccion: string; comuna: string; calleReferencia?: string; deptoOCasa: "Departamento" | "Casa"; observacion?: string; recibePedidoTitular: boolean; receptorNombre?: string; receptorApellido?: string; receptorTelefono?: string;};
+export type DatosEntregaDelivery = { direccion: string; comuna: string; calleReferencia?: string; deptoOCasa: "Departamento" | "Casa"; numeroDepto: string; observacion?: string; recibePedidoTitular: boolean; receptorNombre?: string; receptorApellido?: string; receptorTelefono?: string;};
 
 

@@ -18,6 +18,7 @@ type Props = {
   minDaysFromToday?: number;
   fechaMinima?: Date;
   soloDiasHabiles?: boolean;
+  fechaPermitida?: (d: Date) => boolean; 
 };
 
 export default function FechaEntregaPicker({
@@ -26,6 +27,7 @@ export default function FechaEntregaPicker({
   minDaysFromToday = 0,
   fechaMinima,
   soloDiasHabiles = false,
+  fechaPermitida
 }: Props) {
   const { estaBloqueado } = useDiasBloqueados();
 
@@ -43,6 +45,7 @@ export default function FechaEntregaPicker({
   const disabled = [
     { before: today },
     (date: Date) => estaBloqueado(date),
+    (date: Date) => !!fechaPermitida && !fechaPermitida(date),
     (date: Date) =>
       soloDiasHabiles && (date.getDay() === 0 || date.getDay() === 6),
   ];

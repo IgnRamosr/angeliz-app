@@ -87,7 +87,7 @@ export default function PedidosAdminTabla() {
   const [idsEliminados, setIdsEliminados] = useState<Set<number>>(new Set());
 
   const esDelivery = (p: PedidoResumen) =>
-    p.metodo_envio?.toLowerCase() === "delivery";
+    p.metodo_envio?.toLowerCase().startsWith("delivery") ?? false;
 
   function alternarSeleccion(id: number) {
     setSeleccionados((prev) => {
@@ -619,9 +619,8 @@ export default function PedidosAdminTabla() {
                 {pedidosFiltrados.map((p, i) => (
                   <tr
                     key={p.id}
-                    className={`transition-all duration-200 hover:bg-gradient-to-r hover:from-pink-50 hover:to-purple-50 ${
-                      i % 2 === 0 ? "bg-white" : "bg-gray-50"
-                    }`}
+                    className={`transition-all duration-200 hover:bg-gradient-to-r hover:from-pink-50 hover:to-purple-50 ${i % 2 === 0 ? "bg-white" : "bg-gray-50"
+                      }`}
                   >
                     <td className="px-4 py-4">
                       {esDelivery(p) ? (

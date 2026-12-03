@@ -404,6 +404,7 @@ export default function AdminPedidoDetalle() {
         comuna: entrega?.comuna ?? null,
         calleReferencia: entrega?.calle_referencia ?? null,
         deptoOCasa: entrega?.depto_o_casa ?? null,
+        numeroDepto: entrega?.numero_departamento,
         observacion: entrega?.observacion ?? null,
         recibePedidoTitular: entrega?.recibe_pedido_titular ?? true,
         receptorNombre: entrega?.receptor_nombre ?? null,
@@ -674,7 +675,7 @@ export default function AdminPedidoDetalle() {
                   WhatsApp
                 </button>
 
-                {cabecera.metodo_envio?.toLowerCase() === "delivery" && (
+                {cabecera.metodo_envio?.toLowerCase().includes('delivery') && (
                   <button
                     type="button"
                     onClick={handleDescargarPdfEntrega}

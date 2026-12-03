@@ -51,6 +51,7 @@ import {
   fechaPermitida,
   HORAS_DIA,
   horaDisponible,
+  ANTICIPACION_MIN, esHoy, obtenerReglaFecha, metodoDisponibleEnFecha
 } from "../utils/MetodoEnvio";
 
 export const CarritoDeCompras = () => {
@@ -71,6 +72,7 @@ export const CarritoDeCompras = () => {
   const { eliminarItem } = useCart();
   const redirigir = useNavigate();
 
+
   const refContacto = useRef<FormularioContactoRef>(null);
   const refEntrega = useRef<FormularioDireccionEntregaRef>(null);
 
@@ -83,9 +85,11 @@ export const CarritoDeCompras = () => {
 
   const metodo = obtenerMetodo(metodoEnvio);
   const rango = obtenerRangoHorario(metodo, fechaEntrega);
+  const reglaFecha = obtenerReglaFecha(fechaEntrega);
 
-  const horaFueraDeRango = (hora: string) =>
-    !!rango && (hora < rango.desde || hora > rango.hasta);
+  const esDelivery = metodoEnvio === "Delivery en Santiago Urbano" || metodoEnvio === "Delivery a Comunas rurales";
+
+
 
   const cambiarMetodo = (valor: string) => {
     setMetodoEnvio(valor);
@@ -94,24 +98,18 @@ export const CarritoDeCompras = () => {
     if (fechaEntrega && !fechaPermitida(nuevo, fechaEntrega)) {
       setFechaEntrega(null);
       toast.info(
-        "La fecha elegida no está disponible para este método. Selecciona otra.",
+        "La fecha elegida no está disponible. Selecciona otra.",
       );
     }
   };
 
   const cambiarFecha = (d: Date | null) => {
     setFechaEntrega(d);
-    // Si cambia a una fecha con horario distinto (ej. 24 dic), reinicia la hora
     const nuevoRango = obtenerRangoHorario(metodo, d);
-    if (
-      horaRetiro &&
-      nuevoRango &&
-      (horaRetiro < nuevoRango.desde || horaRetiro > nuevoRango.hasta)
-    ) {
+    if (horaRetiro && !horaDisponible(horaRetiro, nuevoRango, d, ANTICIPACION_MIN)) {
       setHoraRetiro("");
     }
   };
-
   const manejarConfirmacion = async () => {
     if (confirmando) return;
 
@@ -125,17 +123,16 @@ export const CarritoDeCompras = () => {
       return;
     }
 
-    if (metodoEnvio !== "Delivery" && !horaRetiro.trim()) {
+    if (!esDelivery && !horaRetiro.trim()) {
       toast.warning(
         `Indica la ${(metodo?.etiquetaHora ?? "hora de entrega").toLowerCase()}.`,
       );
       return;
     }
 
-    if (metodoEnvio !== "Delivery" && horaFueraDeRango(horaRetiro)) {
-      toast.warning(
-        `El horario disponible es de ${rango!.desde} a ${rango!.hasta} hrs.`,
-      );
+    if (!esDelivery && !horaDisponible(horaRetiro, rango, fechaEntrega, ANTICIPACION_MIN)) {
+      toast.warning("La hora seleccionada ya no está disponible. Elige otra.");
+      setHoraRetiro("");
       return;
     }
 
@@ -152,7 +149,7 @@ export const CarritoDeCompras = () => {
       }
 
       let datosEntrega: DatosEntregaDelivery | undefined = undefined;
-      if (metodoEnvio === "Delivery") {
+      if (esDelivery) {
         const resEntrega = refEntrega.current?.getDatosEntrega();
         if (!resEntrega) {
           setConfirmando(false);
@@ -163,7 +160,7 @@ export const CarritoDeCompras = () => {
 
       const datosEnvio = {
         metodoEnvio,
-        horaRetiro: metodoEnvio === "Delivery" ? undefined : horaRetiro,
+        horaRetiro: esDelivery ? undefined : horaRetiro,
         fechaEntrega: toLocalISODate(fechaEntrega),
       };
 
@@ -345,13 +342,13 @@ export const CarritoDeCompras = () => {
                           {/* Campos torta y minicake */}
                           {(item.tipo_formulario === "torta" ||
                             item.tipo_formulario === "minicake") && (
-                            <div className="flex items-center gap-2">
-                              <Cake className="w-4 h-4 text-[#f57fa6]" />
-                              <span>
-                                <strong>Sabor:</strong> {item.sabor_nombre}
-                              </span>
-                            </div>
-                          )}
+                              <div className="flex items-center gap-2">
+                                <Cake className="w-4 h-4 text-[#f57fa6]" />
+                                <span>
+                                  <strong>Sabor:</strong> {item.sabor_nombre}
+                                </span>
+                              </div>
+                            )}
 
                           {/* Personas — solo torta */}
                           {item.tipo_formulario === "torta" && (
@@ -424,63 +421,63 @@ export const CarritoDeCompras = () => {
                           item.nombre_producto
                             .toLocaleLowerCase()
                             .includes("minicake")) && (
-                          <div className="mt-3">
-                            <button
-                              onClick={() =>
-                                setDetalleAbierto(
-                                  detalleAbierto === item.uid ? null : item.uid,
-                                )
-                              }
-                              className="flex items-center gap-1 text-sm font-semibold text-pink-500 hover:text-pink-700 transition-colors"
-                            >
-                              {detalleAbierto === item.uid ? (
-                                <ChevronUp className="w-4 h-4" />
-                              ) : (
-                                <ChevronDown className="w-4 h-4" />
-                              )}
-                              {detalleAbierto === item.uid
-                                ? "Ocultar detalle"
-                                : "Ver detalle del pedido"}
-                            </button>
+                            <div className="mt-3">
+                              <button
+                                onClick={() =>
+                                  setDetalleAbierto(
+                                    detalleAbierto === item.uid ? null : item.uid,
+                                  )
+                                }
+                                className="flex items-center gap-1 text-sm font-semibold text-pink-500 hover:text-pink-700 transition-colors"
+                              >
+                                {detalleAbierto === item.uid ? (
+                                  <ChevronUp className="w-4 h-4" />
+                                ) : (
+                                  <ChevronDown className="w-4 h-4" />
+                                )}
+                                {detalleAbierto === item.uid
+                                  ? "Ocultar detalle"
+                                  : "Ver detalle del pedido"}
+                              </button>
 
-                            {detalleAbierto === item.uid && (
-                              <div className="mt-3 p-4 bg-pink-50 border border-pink-100 rounded-xl space-y-3">
-                                {item.detalle && (
-                                  <div>
-                                    <p className="text-xs font-semibold text-gray-500 uppercase mb-1">
-                                      Detalle
-                                    </p>
-                                    <p className="text-sm text-gray-700">
-                                      {item.detalle}
-                                    </p>
-                                  </div>
-                                )}
-                                {item.ruta_imagen_referencia && (
-                                  <div>
-                                    <p className="text-xs font-semibold text-gray-500 uppercase mb-2">
-                                      Imagen de referencia
-                                    </p>
-                                    <img
-                                      src={importarImagenReferenciaPorRuta(
-                                        item.ruta_imagen_referencia,
-                                        item.tipo_formulario,
-                                      )}
-                                      alt="Imagen de referencia"
-                                      className="w-40 h-40 object-cover rounded-lg border border-pink-200"
-                                    />
-                                  </div>
-                                )}
-                                {!item.detalle &&
-                                  !item.ruta_imagen_referencia && (
-                                    <p className="text-sm text-gray-400">
-                                      No se agregó detalle ni imagen de
-                                      referencia.
-                                    </p>
+                              {detalleAbierto === item.uid && (
+                                <div className="mt-3 p-4 bg-pink-50 border border-pink-100 rounded-xl space-y-3">
+                                  {item.detalle && (
+                                    <div>
+                                      <p className="text-xs font-semibold text-gray-500 uppercase mb-1">
+                                        Detalle
+                                      </p>
+                                      <p className="text-sm text-gray-700">
+                                        {item.detalle}
+                                      </p>
+                                    </div>
                                   )}
-                              </div>
-                            )}
-                          </div>
-                        )}
+                                  {item.ruta_imagen_referencia && (
+                                    <div>
+                                      <p className="text-xs font-semibold text-gray-500 uppercase mb-2">
+                                        Imagen de referencia
+                                      </p>
+                                      <img
+                                        src={importarImagenReferenciaPorRuta(
+                                          item.ruta_imagen_referencia,
+                                          item.tipo_formulario,
+                                        )}
+                                        alt="Imagen de referencia"
+                                        className="w-40 h-40 object-cover rounded-lg border border-pink-200"
+                                      />
+                                    </div>
+                                  )}
+                                  {!item.detalle &&
+                                    !item.ruta_imagen_referencia && (
+                                      <p className="text-sm text-gray-400">
+                                        No se agregó detalle ni imagen de
+                                        referencia.
+                                      </p>
+                                    )}
+                                </div>
+                              )}
+                            </div>
+                          )}
                       </div>
 
                       {/* Botones */}
@@ -523,12 +520,8 @@ export const CarritoDeCompras = () => {
                     minDaysFromToday={0}
                     fechaMinima={metodo?.fechaMinima}
                     soloDiasHabiles={metodo?.soloDiasHabiles}
+                    fechaPermitida={(d) => fechaPermitida(metodo, d)}
                   />
-                  {metodo?.mensaje && (
-                    <p className="text-sm text-gray-700 bg-amber-50 border border-amber-200 rounded-lg p-3 whitespace-pre-line">
-                      {metodo.mensaje}
-                    </p>
-                  )}
                 </div>
 
                 <div className="space-y-5">
@@ -544,8 +537,12 @@ export const CarritoDeCompras = () => {
                       <option value="" disabled>
                         Selecciona un método de envío
                       </option>
-                      {METODOS_ENVIO.map((m) => (
-                        <option key={m.value} value={m.value}>
+                      {METODOS_ENVIO.map(m => (
+                        <option
+                          key={m.value}
+                          value={m.value}
+                          disabled={!metodoDisponibleEnFecha(m, fechaEntrega)}
+                        >
                           {m.label}
                         </option>
                       ))}
@@ -556,9 +553,14 @@ export const CarritoDeCompras = () => {
                         {metodo.mensaje}
                       </p>
                     )}
+                    {reglaFecha && (
+                      <p className="text-sm text-gray-700 bg-amber-50 border border-amber-200 rounded-lg p-3">
+                        {reglaFecha.mensaje}
+                      </p>
+                    )}
                   </div>
 
-                  {metodoEnvio && metodoEnvio !== "Delivery" && (
+                  {metodoEnvio && !esDelivery && (
                     <div className="space-y-2">
                       <label className="block text-sm font-semibold text-gray-700">
                         {metodo?.etiquetaHora ?? "Hora de entrega"}
@@ -576,7 +578,7 @@ export const CarritoDeCompras = () => {
                           <option
                             key={h}
                             value={h}
-                            disabled={!horaDisponible(h, rango)}
+                            disabled={!horaDisponible(h, rango, fechaEntrega, ANTICIPACION_MIN)}
                           >
                             {h} hrs
                           </option>
@@ -585,20 +587,22 @@ export const CarritoDeCompras = () => {
                       {rango && (
                         <p className="text-xs text-gray-500">
                           Horario disponible: {rango.desde} a {rango.hasta} hrs
-                          {fechaEntrega?.getDate() === 24 &&
-                          fechaEntrega?.getMonth() === 11 &&
-                          metodo?.horariosEspeciales
-                            ? " (horario especial 24 de diciembre)"
-                            : ""}
+                          {reglaFecha ? " (horario especial 24 de diciembre)" : ""}
                         </p>
                       )}
+                      {rango && esHoy(fechaEntrega) &&
+                        !HORAS_DIA.some(h => horaDisponible(h, rango, fechaEntrega, ANTICIPACION_MIN)) && (
+                          <p className="text-xs text-red-500">
+                            Ya no quedan horas disponibles para hoy. Elige otra fecha.
+                          </p>
+                        )}
                     </div>
                   )}
                 </div>
               </div>
             </div>
 
-            {metodoEnvio === "Delivery" && (
+            {esDelivery && (
               <FormularioDireccionEntrega ref={refEntrega} />
             )}
 

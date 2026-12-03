@@ -77,7 +77,7 @@ export const HeroNavidad = ({ imagenPrincipal, esferas = [], rutaBoton }: Props)
           Endulza tu navidad con nuestras galletas temáticas
         </h1>
         {rutaBoton.startsWith("#")
-          ? <a href={rutaBoton} onClick={irASeccion} className={CLASE_BOTON}>Realizar mi pedido</a>
+          ? <a href={rutaBoton} onClick={irASeccion} className={CLASE_BOTON}>Ver propuestas</a>
           : <Link to={rutaBoton} className={CLASE_BOTON}>Realizar mi pedido</Link>}
       </div>
 
