@@ -21,14 +21,17 @@ import {
   Square,
   FileSpreadsheet,
   Trash2,
+  Truck,
 } from "lucide-react";
 import { generarPdfEntrega } from "../../utils/pdfEntrega";
 import {
   obtenerDetallesEntregaPorPedidos,
   eliminarPedido,
+  obtenerResumenPorPedidos,
 } from "../../hooks/useOrders";
 import { descargarExcelEntrega } from "../../utils/excelEntrega";
 import { toast } from "react-toastify";
+import { generarPdfPedido } from "../../utils/pdfPedido";
 
 const ESTADO_ESTILOS: Record<EstadoPedido, string> = {
   "En revisión": "bg-amber-100 text-amber-800 border border-amber-300",
@@ -86,6 +89,8 @@ export default function PedidosAdminTabla() {
   const [eliminando, setEliminando] = useState(false);
   const [idsEliminados, setIdsEliminados] = useState<Set<number>>(new Set());
 
+  const [modalEliminarMasivo, setModalEliminarMasivo] = useState(false);
+
   const esDelivery = (p: PedidoResumen) =>
     p.metodo_envio?.toLowerCase().startsWith("delivery") ?? false;
 
@@ -139,19 +144,26 @@ export default function PedidosAdminTabla() {
     return resultado;
   }, [data, busqueda, ordenAscendente, idsEliminados]);
 
-  const idsDeliveryVisibles = useMemo(
-    () => pedidosFiltrados.filter(esDelivery).map((p) => p.id),
+  const pedidosSeleccionadosLista = useMemo(
+    () => pedidosFiltrados.filter((p) => seleccionados.has(p.id)),
+    [pedidosFiltrados, seleccionados],
+  );
+
+  const cantidadDeliverySeleccionados = useMemo(
+    () => pedidosSeleccionadosLista.filter(esDelivery).length,
+    [pedidosSeleccionadosLista],
+  );
+
+  const idsVisibles = useMemo(
+    () => pedidosFiltrados.map((p) => p.id),
     [pedidosFiltrados],
   );
 
   const todosSeleccionados =
-    idsDeliveryVisibles.length > 0 &&
-    idsDeliveryVisibles.every((id) => seleccionados.has(id));
+    idsVisibles.length > 0 && idsVisibles.every((id) => seleccionados.has(id));
 
   function alternarSeleccionarTodos() {
-    setSeleccionados(
-      todosSeleccionados ? new Set() : new Set(idsDeliveryVisibles),
-    );
+    setSeleccionados(todosSeleccionados ? new Set() : new Set(idsVisibles));
   }
 
   async function handleConfirmarEliminar() {
@@ -175,6 +187,49 @@ export default function PedidosAdminTabla() {
     }
   }
 
+  async function handleConfirmarEliminarMasivo() {
+    const aEliminar = pedidosSeleccionadosLista;
+    if (aEliminar.length === 0) return;
+
+    setEliminando(true);
+    try {
+      const resultados = await Promise.allSettled(
+        aEliminar.map((p) => eliminarPedido(p.id)),
+      );
+
+      const idsOk = aEliminar
+        .filter((_, i) => resultados[i].status === "fulfilled")
+        .map((p) => p.id);
+      const fallidos = aEliminar.length - idsOk.length;
+
+      if (idsOk.length > 0) {
+        setIdsEliminados((prev) => {
+          const nuevo = new Set(prev);
+          idsOk.forEach((id) => nuevo.add(id));
+          return nuevo;
+        });
+        setSeleccionados((prev) => {
+          const nuevo = new Set(prev);
+          idsOk.forEach((id) => nuevo.delete(id));
+          return nuevo;
+        });
+      }
+
+      if (fallidos === 0) {
+        toast.success(`${idsOk.length} pedido(s) eliminado(s)`);
+      } else if (idsOk.length === 0) {
+        toast.error("No se pudo eliminar ningún pedido");
+      } else {
+        toast.warning(
+          `Se eliminaron ${idsOk.length} de ${aEliminar.length}. ${fallidos} fallaron`,
+        );
+      }
+      setModalEliminarMasivo(false);
+    } finally {
+      setEliminando(false);
+    }
+  }
+
   async function handleWhatsApp(p: PedidoResumen) {
     try {
       setEnviandoWA(p.id!);
@@ -191,24 +246,28 @@ export default function PedidosAdminTabla() {
   }
 
   async function handleDescargarSeleccionados() {
-    if (seleccionados.size === 0) return;
+    if (pedidosSeleccionadosLista.length === 0) return;
     setDescargandoZip(true);
     try {
       const { default: JSZip } = await import("jszip");
       const zip = new JSZip();
-      const pedidosSeleccionados = pedidosFiltrados.filter((p) =>
-        seleccionados.has(p.id),
-      );
 
-      const entregasPorPedido = await obtenerDetallesEntregaPorPedidos(
-        pedidosSeleccionados.map((p) => p.id),
-      );
+      const delivery = pedidosSeleccionadosLista.filter(esDelivery);
+      const retiro = pedidosSeleccionadosLista.filter((p) => !esDelivery(p));
 
-      for (const p of pedidosSeleccionados) {
+      // Solo se consulta lo que cada tipo necesita
+      const [entregasPorPedido, resumenPorPedido] = await Promise.all([
+        obtenerDetallesEntregaPorPedidos(delivery.map((p) => p.id)),
+        obtenerResumenPorPedidos(retiro.map((p) => p.id)),
+      ]);
+
+      const nombreCompleto = (p: PedidoResumen) =>
+        `${p.contacto_nombre ?? ""} ${p.contacto_apellido ?? ""}`.trim();
+
+      for (const p of delivery) {
         const entrega = entregasPorPedido.get(p.id);
         const doc = await generarPdfEntrega({
-          nombre:
-            `${p.contacto_nombre ?? ""} ${p.contacto_apellido ?? ""}`.trim(),
+          nombre: nombreCompleto(p),
           telefono: p.contacto_telefono,
           direccion: entrega?.direccion ?? null,
           comuna: entrega?.comuna ?? null,
@@ -220,36 +279,54 @@ export default function PedidosAdminTabla() {
           receptorApellido: entrega?.receptor_apellido ?? null,
           receptorTelefono: entrega?.receptor_telefono ?? null,
         });
-        zip.file(`pedido-${p.id}.pdf`, doc.output("arraybuffer"));
+        zip.file(`pedido-${p.id}-delivery.pdf`, doc.output("arraybuffer"));
+      }
+
+      for (const p of retiro) {
+        const doc = await generarPdfPedido({
+          pedidoId: p.id,
+          nombre: nombreCompleto(p),
+          fechaEntrega: fmtFechaEntrega(p.fecha_entrega ?? p.creado_en),
+          horaRetiro: p.hora_retiro,
+          metodoEnvio: p.metodo_envio,
+          items: resumenPorPedido.get(p.id) ?? [],
+        });
+        zip.file(`pedido-${p.id}-resumen.pdf`, doc.output("arraybuffer"));
       }
 
       const blob = await zip.generateAsync({ type: "blob" });
       const url = URL.createObjectURL(blob);
       const enlace = document.createElement("a");
       enlace.href = url;
-      enlace.download = `pedidos-delivery-${new Date().toISOString().slice(0, 10)}.zip`;
+      enlace.download = `pedidos-${new Date().toISOString().slice(0, 10)}.zip`;
       enlace.click();
       URL.revokeObjectURL(url);
     } catch (e) {
       console.error("Error generando el zip de pedidos:", e);
+      toast.error("No se pudieron generar los PDF");
     } finally {
       setDescargandoZip(false);
     }
   }
 
   async function handleDescargarExcelSeleccionados() {
-    if (seleccionados.size === 0) return;
+    if (pedidosSeleccionadosLista.length === 0) return;
+
+    const pedidosDelivery = pedidosSeleccionadosLista.filter(esDelivery);
+    const omitidos = pedidosSeleccionadosLista.length - pedidosDelivery.length;
+
+    if (pedidosDelivery.length === 0) {
+      toast.info("Ninguno de los pedidos seleccionados es delivery");
+      return;
+    }
+
     setDescargandoExcel(true);
     try {
-      const pedidosSeleccionados = pedidosFiltrados.filter((p) =>
-        seleccionados.has(p.id),
-      );
-
       const entregasPorPedido = await obtenerDetallesEntregaPorPedidos(
-        pedidosSeleccionados.map((p) => p.id),
+        pedidosDelivery.map((p) => p.id),
       );
 
-      const filas = pedidosSeleccionados.map((p) => {
+      const filas = pedidosDelivery.map((p) => {
         const entrega = entregasPorPedido.get(p.id);
         return {
           pedidoId: p.id,
@@ -272,6 +349,10 @@ export default function PedidosAdminTabla() {
         filas,
         `pedidos-delivery-${new Date().toISOString().slice(0, 10)}.xlsx`,
       );
+
+      if (omitidos > 0) {
+        toast.info(`Se omitieron ${omitidos} pedido(s) sin delivery`);
+      }
     } catch (e) {
       console.error("Error generando el Excel de pedidos:", e);
     } finally {
@@ -357,7 +438,7 @@ export default function PedidosAdminTabla() {
 
         <button
           onClick={handleDescargarSeleccionados}
-          disabled={seleccionados.size === 0 || descargandoZip}
+          disabled={pedidosSeleccionadosLista.length === 0 || descargandoZip}
           className="flex items-center justify-center gap-2 px-6 py-3 bg-[#6F2521] text-white rounded-xl hover:bg-[#5a1e1a] transition-all font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {descargandoZip ? (
@@ -365,12 +446,15 @@ export default function PedidosAdminTabla() {
           ) : (
             <Download className="w-5 h-5" />
           )}
-          Descargar {seleccionados.size > 0 ? `(${seleccionados.size})` : ""}
+          Descargar{" "}
+          {pedidosSeleccionadosLista.length > 0
+            ? `(${pedidosSeleccionadosLista.length})`
+            : ""}
         </button>
 
         <button
           onClick={handleDescargarExcelSeleccionados}
-          disabled={seleccionados.size === 0 || descargandoExcel}
+          disabled={cantidadDeliverySeleccionados === 0 || descargandoExcel}
           className="flex items-center justify-center gap-2 px-6 py-3 bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 transition-all font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {descargandoExcel ? (
@@ -378,7 +462,22 @@ export default function PedidosAdminTabla() {
           ) : (
             <FileSpreadsheet className="w-5 h-5" />
           )}
-          Excel {seleccionados.size > 0 ? `(${seleccionados.size})` : ""}
+          Excel{" "}
+          {cantidadDeliverySeleccionados > 0
+            ? `(${cantidadDeliverySeleccionados})`
+            : ""}
+        </button>
+
+        <button
+          onClick={() => setModalEliminarMasivo(true)}
+          disabled={pedidosSeleccionadosLista.length === 0 || eliminando}
+          className="flex items-center justify-center gap-2 px-6 py-3 bg-red-600 text-white rounded-xl hover:bg-red-700 transition-all font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          <Trash2 className="w-5 h-5" />
+          Eliminar{" "}
+          {pedidosSeleccionadosLista.length > 0
+            ? `(${pedidosSeleccionadosLista.length})`
+            : ""}
         </button>
       </div>
 
@@ -432,18 +531,13 @@ export default function PedidosAdminTabla() {
                   >
                     <Trash2 className="w-5 h-5" />
                   </button>
-                  {esDelivery(p) && (
-                    <button
-                      type="button"
-                      onClick={() => alternarSeleccion(p.id)}
-                    >
-                      {seleccionados.has(p.id) ? (
-                        <CheckSquare className="w-5 h-5 text-[#6F2521]" />
-                      ) : (
-                        <Square className="w-5 h-5 text-gray-400" />
-                      )}
-                    </button>
-                  )}
+                  <button type="button" onClick={() => alternarSeleccion(p.id)}>
+                    {seleccionados.has(p.id) ? (
+                      <CheckSquare className="w-5 h-5 text-[#6F2521]" />
+                    ) : (
+                      <Square className="w-5 h-5 text-gray-400" />
+                    )}
+                  </button>
                 </div>
               </div>
 
@@ -513,6 +607,19 @@ export default function PedidosAdminTabla() {
                     </p>
                   </div>
                 </div>
+                <div className="flex items-start gap-3">
+                  <div className="w-8 h-8 bg-teal-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                    <Truck className="w-4 h-4 text-teal-600" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs text-gray-500 font-medium mb-0.5">
+                      Entrega
+                    </p>
+                    <p className="text-sm text-gray-900 font-semibold">
+                      {p.metodo_envio ?? "—"}
+                    </p>
+                  </div>
+                </div>
               </div>
 
               <div className="mt-4 pt-3 border-t border-gray-200">
@@ -539,8 +646,8 @@ export default function PedidosAdminTabla() {
                     <button
                       type="button"
                       onClick={alternarSeleccionarTodos}
-                      disabled={idsDeliveryVisibles.length === 0}
-                      title="Seleccionar todos los delivery visibles"
+                      disabled={idsVisibles.length === 0}
+                      title="Seleccionar todos los visibles"
                     >
                       {todosSeleccionados ? (
                         <CheckSquare className="w-5 h-5 text-[#6F2521]" />
@@ -600,6 +707,14 @@ export default function PedidosAdminTabla() {
                   </th>
                   <th className="px-6 py-4 text-left">
                     <div className="flex items-center gap-2">
+                      <Truck className="w-4 h-4 text-teal-600" />
+                      <span className="text-xs font-bold text-gray-700 uppercase tracking-wider">
+                        Entrega
+                      </span>
+                    </div>
+                  </th>
+                  <th className="px-6 py-4 text-left">
+                    <div className="flex items-center gap-2">
                       <Clock className="w-4 h-4 text-indigo-500" />
                       <span className="text-xs font-bold text-gray-700 uppercase tracking-wider">
                         Hora retiro
@@ -618,25 +733,16 @@ export default function PedidosAdminTabla() {
                     }`}
                   >
                     <td className="px-4 py-4">
-                      {esDelivery(p) ? (
-                        <button
-                          type="button"
-                          onClick={() => alternarSeleccion(p.id)}
-                        >
-                          {seleccionados.has(p.id) ? (
-                            <CheckSquare className="w-5 h-5 text-[#6F2521]" />
-                          ) : (
-                            <Square className="w-5 h-5 text-gray-400" />
-                          )}
-                        </button>
-                      ) : (
-                        <span
-                          className="text-gray-300"
-                          title="Solo pedidos con envío Delivery"
-                        >
-                          —
-                        </span>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => alternarSeleccion(p.id)}
+                      >
+                        {seleccionados.has(p.id) ? (
+                          <CheckSquare className="w-5 h-5 text-[#6F2521]" />
+                        ) : (
+                          <Square className="w-5 h-5 text-gray-400" />
+                        )}
+                      </button>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <Link
@@ -688,9 +794,15 @@ export default function PedidosAdminTabla() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span className="text-sm text-gray-700 font-medium">
+                        {p.metodo_envio ?? "—"}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span className="text-sm text-gray-700 font-medium">
                         {p.hora_retiro ?? "—"}
                       </span>
                     </td>
+
                     <td className="px-4 py-4 whitespace-nowrap text-right">
                       <button
                         type="button"
@@ -748,6 +860,58 @@ export default function PedidosAdminTabla() {
               >
                 {eliminando && <Loader2 className="w-5 h-5 animate-spin" />}
                 {eliminando ? "Eliminando..." : "Eliminar"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {modalEliminarMasivo && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4"
+          onClick={() => !eliminando && setModalEliminarMasivo(false)}
+        >
+          <div
+            className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-md"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-14 h-14 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+              <Trash2 className="w-7 h-7 text-red-600" />
+            </div>
+            <h3 className="text-xl font-bold text-gray-800 text-center mb-2">
+              ¿Eliminar {pedidosSeleccionadosLista.length} pedido(s)?
+            </h3>
+            <p className="text-gray-600 text-center text-sm mb-4">
+              Se eliminarán los siguientes pedidos. Esta acción no se puede
+              deshacer.
+            </p>
+
+            <ul className="max-h-60 overflow-y-auto divide-y divide-gray-100 border border-gray-200 rounded-xl mb-6">
+              {pedidosSeleccionadosLista.map((p) => (
+                <li key={p.id} className="px-4 py-2 text-sm text-gray-700">
+                  <span className="font-bold text-[#6F2521]">#{p.id}</span>{" "}
+                  {`${p.contacto_nombre ?? ""} ${p.contacto_apellido ?? ""}`.trim() ||
+                    "Sin nombre"}
+                </li>
+              ))}
+            </ul>
+
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={() => setModalEliminarMasivo(false)}
+                disabled={eliminando}
+                className="flex-1 px-4 py-3 rounded-xl border-2 border-gray-200 font-semibold text-gray-700 hover:bg-gray-50 transition-all disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmarEliminarMasivo}
+                disabled={eliminando}
+                className="flex-1 px-4 py-3 rounded-xl bg-red-600 text-white font-semibold hover:bg-red-700 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                {eliminando && <Loader2 className="w-5 h-5 animate-spin" />}
+                {eliminando ? "Eliminando..." : "Eliminar todos"}
               </button>
             </div>
           </div>

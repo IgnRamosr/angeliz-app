@@ -39,9 +39,11 @@
     }
 
     export function isSameDay(a: Date, b: Date) {
-    return a.getFullYear() === b.getFullYear()
-        && a.getMonth() === b.getMonth()
-        && a.getDate() === b.getDate();
+    return (
+        a.getFullYear() === b.getFullYear() &&
+        a.getMonth() === b.getMonth() &&
+        a.getDate() === b.getDate()
+    );
     }
 
     export function isToday(d: Date) {
@@ -56,50 +58,62 @@
     }
 
     export function toKey(d: Date | string) {
-    const dt = typeof d === "string" ? new Date(d) : d;
-    // normalizamos a fecha “local” pero dejamos la key en YYYY-MM-DD
-    const y = dt.getFullYear();
-    const m = `${dt.getMonth() + 1}`.padStart(2, "0");
-    const day = `${dt.getDate()}`.padStart(2, "0");
+    if (typeof d === "string") {
+        // "2026-12-25" o "2026-12-25T00:00:00+00:00" -> "2026-12-25"
+        return d.slice(0, 10);
+    }
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
     return `${y}-${m}-${day}`;
-}
-
-export function toLocalISODate(d: Date) {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`; // "2025-11-19"
-}
-
+    }
+    export function toLocalISODate(d: Date) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`; // "2025-11-19"
+    }
 
     // Alternativa más compacta si prefieres un formato más corto
-export const formatearFechaHoraCorta = (fechaString: string): string => {
+    export const formatearFechaHoraCorta = (fechaString: string): string => {
     try {
         const meses = [
-            'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun',
-            'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'
+        "Ene",
+        "Feb",
+        "Mar",
+        "Abr",
+        "May",
+        "Jun",
+        "Jul",
+        "Ago",
+        "Sep",
+        "Oct",
+        "Nov",
+        "Dic",
         ];
 
         // Solo fecha "YYYY-MM-DD" — parsear sin hora para evitar desfase UTC
         if (/^\d{4}-\d{2}-\d{2}$/.test(fechaString)) {
-            const [y, m, d] = fechaString.split('-').map(Number);
-            return `${String(d).padStart(2, '0')} ${meses[m - 1]} ${y}`;
+        const [y, m, d] = fechaString.split("-").map(Number);
+        return `${String(d).padStart(2, "0")} ${meses[m - 1]} ${y}`;
         }
 
         // Timestamp con hora — usar Date normal (el browser convierte a hora local)
-        const utcString = /Z|[+-]\d{2}:\d{2}$/.test(fechaString) ? fechaString : fechaString + "Z";
+        const utcString = /Z|[+-]\d{2}:\d{2}$/.test(fechaString)
+        ? fechaString
+        : fechaString + "Z";
         const fecha = new Date(utcString);
         if (isNaN(fecha.getTime())) return utcString;
 
-        const dia     = fecha.getDate().toString().padStart(2, '0');
-        const mes     = fecha.getMonth() + 1;
-        const año     = fecha.getFullYear();
-        const horas   = fecha.getHours().toString().padStart(2, '0');
-        const minutos = fecha.getMinutes().toString().padStart(2, '0');
+        const dia = fecha.getDate().toString().padStart(2, "0");
+        const mes = fecha.getMonth() + 1;
+        const año = fecha.getFullYear();
+        const horas = fecha.getHours().toString().padStart(2, "0");
+        const minutos = fecha.getMinutes().toString().padStart(2, "0");
 
         return `${dia} ${meses[mes - 1]} ${año}, ${horas}:${minutos}`;
     } catch (error) {
-        console.error('Error al formatear fecha:', error);
+        console.error("Error al formatear fecha:", error);
         return fechaString;
     }
-};
+    };

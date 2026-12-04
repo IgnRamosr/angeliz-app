@@ -2,7 +2,6 @@
 import { DayPicker } from "react-day-picker";
 import "react-day-picker/dist/style.css";
 import { useMemo } from "react";
-import { useDiasBloqueados } from "../../hooks/useDisponibility";
 import type {
   Era,
   FormatLongFnOptions,
@@ -29,7 +28,6 @@ export default function FechaEntregaPicker({
   soloDiasHabiles = false,
   fechaPermitida
 }: Props) {
-  const { estaBloqueado } = useDiasBloqueados();
 
   const navidad = esTemporadaNavidena();
 
@@ -44,7 +42,6 @@ export default function FechaEntregaPicker({
 
   const disabled = [
     { before: today },
-    (date: Date) => estaBloqueado(date),
     (date: Date) => !!fechaPermitida && !fechaPermitida(date),
     (date: Date) =>
       soloDiasHabiles && (date.getDay() === 0 || date.getDay() === 6),

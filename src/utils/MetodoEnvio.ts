@@ -77,6 +77,7 @@ export const METODOS_ENVIO: MetodoEnvio[] = [
         horario: { desde: "12:30", hasta: "21:30" },
         mensaje:
             "Delivery a todo Santiago urbano (lunes a viernes)\n* Viernes 18 y miércoles 23 de diciembre: $3.500\n* Otras fechas: $5.000",
+        sinHora: true
     },
     {
         value: "Delivery a Comunas rurales",
@@ -84,7 +85,8 @@ export const METODOS_ENVIO: MetodoEnvio[] = [
         diasPermitidos: [1, 4],
         horario: { desde: "12:30", hasta: "21:30" },
         mensaje:
-            "Delivery a comunas rurales (SOLAMENTE LUNES Y JUEVES)\n* Valor: 6800* ",
+            "Delivery a comunas rurales (SOLAMENTE LUNES Y JUEVES)\n Valor: 6800 ",
+            sinHora: true
     },
 ];
 

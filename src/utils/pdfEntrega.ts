@@ -22,7 +22,7 @@ const CAFE = "#6F2521";
 const FUENTE_MINIMA = 5;
 const PROPORCION_ALTURA_LINEA = 1.25;
 
-async function registrarFuentes(doc: jsPDF) {
+export async function registrarFuentes(doc: jsPDF) {
     const [{ Anton_Regular }, { AbrilFatface_Regular }, { LeagueSpartan_Bold }, { Allura_Regular }] =
         await Promise.all([
             import("./fonts/Anton_Regular"),

@@ -51,8 +51,12 @@ import {
   fechaPermitida,
   HORAS_DIA,
   horaDisponible,
-  ANTICIPACION_MIN, esHoy, obtenerReglaFecha, metodoDisponibleEnFecha
+  ANTICIPACION_MIN,
+  esHoy,
+  obtenerReglaFecha,
+  metodoDisponibleEnFecha,
 } from "../utils/MetodoEnvio";
+import { useDiasBloqueados } from "../hooks/useDisponibility";
 
 export const CarritoDeCompras = () => {
   const {
@@ -72,11 +76,15 @@ export const CarritoDeCompras = () => {
   const { eliminarItem } = useCart();
   const redirigir = useNavigate();
 
-
   const refContacto = useRef<FormularioContactoRef>(null);
   const refEntrega = useRef<FormularioDireccionEntregaRef>(null);
 
   const { vaciarCarrito } = useCart();
+
+  const { estaBloqueado } = useDiasBloqueados();
+
+  const fechaDisponible = (d: Date) =>
+    fechaPermitida(metodo, d) && !estaBloqueado(d);
 
   const navidad = esTemporadaNavidena();
   const fondo = navidad
@@ -87,9 +95,7 @@ export const CarritoDeCompras = () => {
   const rango = obtenerRangoHorario(metodo, fechaEntrega);
   const reglaFecha = obtenerReglaFecha(fechaEntrega);
 
-  const esDelivery = metodoEnvio === "Delivery en Santiago Urbano" || metodoEnvio === "Delivery a Comunas rurales";
-
-
+  const esDelivery = !!metodo?.sinHora;
 
   const cambiarMetodo = (valor: string) => {
     setMetodoEnvio(valor);
@@ -97,16 +103,17 @@ export const CarritoDeCompras = () => {
     const nuevo = obtenerMetodo(valor);
     if (fechaEntrega && !fechaPermitida(nuevo, fechaEntrega)) {
       setFechaEntrega(null);
-      toast.info(
-        "La fecha elegida no está disponible. Selecciona otra.",
-      );
+      toast.info("La fecha elegida no está disponible. Selecciona otra.");
     }
   };
 
   const cambiarFecha = (d: Date | null) => {
     setFechaEntrega(d);
     const nuevoRango = obtenerRangoHorario(metodo, d);
-    if (horaRetiro && !horaDisponible(horaRetiro, nuevoRango, d, ANTICIPACION_MIN)) {
+    if (
+      horaRetiro &&
+      !horaDisponible(horaRetiro, nuevoRango, d, ANTICIPACION_MIN)
+    ) {
       setHoraRetiro("");
     }
   };
@@ -123,6 +130,12 @@ export const CarritoDeCompras = () => {
       return;
     }
 
+    if (estaBloqueado(fechaEntrega)) {
+      toast.warning("La fecha seleccionada no está disponible. Elige otra.");
+      setFechaEntrega(null);
+      return;
+    }
+
     if (!esDelivery && !horaRetiro.trim()) {
       toast.warning(
         `Indica la ${(metodo?.etiquetaHora ?? "hora de entrega").toLowerCase()}.`,
@@ -130,7 +143,10 @@ export const CarritoDeCompras = () => {
       return;
     }
 
-    if (!esDelivery && !horaDisponible(horaRetiro, rango, fechaEntrega, ANTICIPACION_MIN)) {
+    if (
+      !esDelivery &&
+      !horaDisponible(horaRetiro, rango, fechaEntrega, ANTICIPACION_MIN)
+    ) {
       toast.warning("La hora seleccionada ya no está disponible. Elige otra.");
       setHoraRetiro("");
       return;
@@ -249,7 +265,7 @@ export const CarritoDeCompras = () => {
 
   if (loading) {
     return (
-      <div className={`min-h-screen ${fondo}flex items-center justify-center`}>
+      <div className={`min-h-screen ${fondo} flex items-center justify-center`}>
         <div className="text-center">
           <div className="inline-block animate-spin rounded-full h-12 w-12 border-4 border-pink-500 border-t-transparent"></div>
           <p className="mt-4 text-gray-600 font-medium">
@@ -342,13 +358,13 @@ export const CarritoDeCompras = () => {
                           {/* Campos torta y minicake */}
                           {(item.tipo_formulario === "torta" ||
                             item.tipo_formulario === "minicake") && (
-                              <div className="flex items-center gap-2">
-                                <Cake className="w-4 h-4 text-[#f57fa6]" />
-                                <span>
-                                  <strong>Sabor:</strong> {item.sabor_nombre}
-                                </span>
-                              </div>
-                            )}
+                            <div className="flex items-center gap-2">
+                              <Cake className="w-4 h-4 text-[#f57fa6]" />
+                              <span>
+                                <strong>Sabor:</strong> {item.sabor_nombre}
+                              </span>
+                            </div>
+                          )}
 
                           {/* Personas — solo torta */}
                           {item.tipo_formulario === "torta" && (
@@ -421,63 +437,63 @@ export const CarritoDeCompras = () => {
                           item.nombre_producto
                             .toLocaleLowerCase()
                             .includes("minicake")) && (
-                            <div className="mt-3">
-                              <button
-                                onClick={() =>
-                                  setDetalleAbierto(
-                                    detalleAbierto === item.uid ? null : item.uid,
-                                  )
-                                }
-                                className="flex items-center gap-1 text-sm font-semibold text-pink-500 hover:text-pink-700 transition-colors"
-                              >
-                                {detalleAbierto === item.uid ? (
-                                  <ChevronUp className="w-4 h-4" />
-                                ) : (
-                                  <ChevronDown className="w-4 h-4" />
-                                )}
-                                {detalleAbierto === item.uid
-                                  ? "Ocultar detalle"
-                                  : "Ver detalle del pedido"}
-                              </button>
-
-                              {detalleAbierto === item.uid && (
-                                <div className="mt-3 p-4 bg-pink-50 border border-pink-100 rounded-xl space-y-3">
-                                  {item.detalle && (
-                                    <div>
-                                      <p className="text-xs font-semibold text-gray-500 uppercase mb-1">
-                                        Detalle
-                                      </p>
-                                      <p className="text-sm text-gray-700">
-                                        {item.detalle}
-                                      </p>
-                                    </div>
-                                  )}
-                                  {item.ruta_imagen_referencia && (
-                                    <div>
-                                      <p className="text-xs font-semibold text-gray-500 uppercase mb-2">
-                                        Imagen de referencia
-                                      </p>
-                                      <img
-                                        src={importarImagenReferenciaPorRuta(
-                                          item.ruta_imagen_referencia,
-                                          item.tipo_formulario,
-                                        )}
-                                        alt="Imagen de referencia"
-                                        className="w-40 h-40 object-cover rounded-lg border border-pink-200"
-                                      />
-                                    </div>
-                                  )}
-                                  {!item.detalle &&
-                                    !item.ruta_imagen_referencia && (
-                                      <p className="text-sm text-gray-400">
-                                        No se agregó detalle ni imagen de
-                                        referencia.
-                                      </p>
-                                    )}
-                                </div>
+                          <div className="mt-3">
+                            <button
+                              onClick={() =>
+                                setDetalleAbierto(
+                                  detalleAbierto === item.uid ? null : item.uid,
+                                )
+                              }
+                              className="flex items-center gap-1 text-sm font-semibold text-pink-500 hover:text-pink-700 transition-colors"
+                            >
+                              {detalleAbierto === item.uid ? (
+                                <ChevronUp className="w-4 h-4" />
+                              ) : (
+                                <ChevronDown className="w-4 h-4" />
                               )}
-                            </div>
-                          )}
+                              {detalleAbierto === item.uid
+                                ? "Ocultar detalle"
+                                : "Ver detalle del pedido"}
+                            </button>
+
+                            {detalleAbierto === item.uid && (
+                              <div className="mt-3 p-4 bg-pink-50 border border-pink-100 rounded-xl space-y-3">
+                                {item.detalle && (
+                                  <div>
+                                    <p className="text-xs font-semibold text-gray-500 uppercase mb-1">
+                                      Detalle
+                                    </p>
+                                    <p className="text-sm text-gray-700">
+                                      {item.detalle}
+                                    </p>
+                                  </div>
+                                )}
+                                {item.ruta_imagen_referencia && (
+                                  <div>
+                                    <p className="text-xs font-semibold text-gray-500 uppercase mb-2">
+                                      Imagen de referencia
+                                    </p>
+                                    <img
+                                      src={importarImagenReferenciaPorRuta(
+                                        item.ruta_imagen_referencia,
+                                        item.tipo_formulario,
+                                      )}
+                                      alt="Imagen de referencia"
+                                      className="w-40 h-40 object-cover rounded-lg border border-pink-200"
+                                    />
+                                  </div>
+                                )}
+                                {!item.detalle &&
+                                  !item.ruta_imagen_referencia && (
+                                    <p className="text-sm text-gray-400">
+                                      No se agregó detalle ni imagen de
+                                      referencia.
+                                    </p>
+                                  )}
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
 
                       {/* Botones */}
@@ -519,8 +535,7 @@ export const CarritoDeCompras = () => {
                     onChange={cambiarFecha}
                     minDaysFromToday={0}
                     fechaMinima={metodo?.fechaMinima}
-                    soloDiasHabiles={metodo?.soloDiasHabiles}
-                    fechaPermitida={(d) => fechaPermitida(metodo, d)}
+                    fechaPermitida={fechaDisponible}
                   />
                 </div>
 
@@ -537,7 +552,7 @@ export const CarritoDeCompras = () => {
                       <option value="" disabled>
                         Selecciona un método de envío
                       </option>
-                      {METODOS_ENVIO.map(m => (
+                      {METODOS_ENVIO.map((m) => (
                         <option
                           key={m.value}
                           value={m.value}
@@ -578,7 +593,14 @@ export const CarritoDeCompras = () => {
                           <option
                             key={h}
                             value={h}
-                            disabled={!horaDisponible(h, rango, fechaEntrega, ANTICIPACION_MIN)}
+                            disabled={
+                              !horaDisponible(
+                                h,
+                                rango,
+                                fechaEntrega,
+                                ANTICIPACION_MIN,
+                              )
+                            }
                           >
                             {h} hrs
                           </option>
@@ -587,13 +609,24 @@ export const CarritoDeCompras = () => {
                       {rango && (
                         <p className="text-xs text-gray-500">
                           Horario disponible: {rango.desde} a {rango.hasta} hrs
-                          {reglaFecha ? " (horario especial 24 de diciembre)" : ""}
+                          {reglaFecha
+                            ? " (horario especial 24 de diciembre)"
+                            : ""}
                         </p>
                       )}
-                      {rango && esHoy(fechaEntrega) &&
-                        !HORAS_DIA.some(h => horaDisponible(h, rango, fechaEntrega, ANTICIPACION_MIN)) && (
+                      {rango &&
+                        esHoy(fechaEntrega) &&
+                        !HORAS_DIA.some((h) =>
+                          horaDisponible(
+                            h,
+                            rango,
+                            fechaEntrega,
+                            ANTICIPACION_MIN,
+                          ),
+                        ) && (
                           <p className="text-xs text-red-500">
-                            Ya no quedan horas disponibles para hoy. Elige otra fecha.
+                            Ya no quedan horas disponibles para hoy. Elige otra
+                            fecha.
                           </p>
                         )}
                     </div>
@@ -602,9 +635,7 @@ export const CarritoDeCompras = () => {
               </div>
             </div>
 
-            {esDelivery && (
-              <FormularioDireccionEntrega ref={refEntrega} />
-            )}
+            {esDelivery && <FormularioDireccionEntrega ref={refEntrega} />}
 
             {sesion && <FormularioContacto ref={refContacto} />}
           </div>
