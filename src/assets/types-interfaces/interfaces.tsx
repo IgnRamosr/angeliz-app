@@ -74,6 +74,7 @@ password: string;
 
     export interface FormularioDireccionEntregaRef {
     getDatosEntrega: () => DatosEntregaDelivery | null;
+    marcarErrorTelefono: (mensaje: string) => void;
     }
 
 export interface SeleccionOpcion {

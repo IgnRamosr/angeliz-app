@@ -74,6 +74,7 @@ export const CarritoDeCompras = () => {
   const [horaRetiro, setHoraRetiro] = useState<string>("");
   const [fechaEntrega, setFechaEntrega] = useState<Date | null>(null);
   const [precios, setPrecios] = useState<Record<number, number>>({});
+  const [telefonoCuenta, setTelefonoCuenta] = useState<string | null>(null);
   const { eliminarItem } = useCart();
   const redirigir = useNavigate();
 
@@ -169,15 +170,31 @@ export const CarritoDeCompras = () => {
         datos = res;
       }
 
+      const resEntrega = refEntrega.current?.getDatosEntrega();
+
       let datosEntrega: DatosEntregaDelivery | undefined = undefined;
       if (esDelivery) {
-        const resEntrega = refEntrega.current?.getDatosEntrega();
         if (!resEntrega) {
           setConfirmando(false);
           return;
         }
         datosEntrega = resEntrega;
       }
+
+        const telefonoCliente = datos?.telefono ?? telefonoCuenta;
+        if (
+          telefonoCliente &&
+          normalizarTelefono(telefonoCliente) ===
+            normalizarTelefono(resEntrega?.receptorTelefono ?? "")
+        ) {
+          const msg =
+            "El teléfono adicional debe ser distinto al teléfono de contacto.";
+          refEntrega.current?.marcarErrorTelefono(msg);
+          toast.warning(msg);
+          setConfirmando(false);
+          return;
+        }
+
 
       const datosEnvio = {
         metodoEnvio,
@@ -203,6 +220,18 @@ export const CarritoDeCompras = () => {
       try {
         const sesion = await supabase.auth.getUser();
         setSession(sesion.data.user?.is_anonymous);
+        const usuario = sesion.data.user;
+        if (usuario && !usuario.is_anonymous) {
+          const { data: c } = await supabase
+            .from("profiles")
+            .select("telefono")
+            .eq("user_id", usuario.id)
+            .order("id", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          setTelefonoCuenta(c?.telefono ?? null);
+        }
+
         const item = await listarProductosCarrito();
         setItems(item);
         const idsNavidad = [
@@ -269,6 +298,14 @@ export const CarritoDeCompras = () => {
     .reduce((suma, i) => suma + subtotal(i), 0);
 
   const totalConEnvio = totalNavidad + costoEnvio;
+
+  const normalizarTelefono = (t: string) => {
+    const digitos = t.replace(/\D/g, "");
+    // Quita el prefijo de Chile (56) si viene con código de país
+    return digitos.startsWith("56") && digitos.length > 9
+      ? digitos.slice(2)
+      : digitos;
+  };
 
   if (loading) {
     return (

@@ -216,7 +216,7 @@ const insertarDetalleEntrega = async (pedidoId: number, datos: DatosEntregaDeliv
         recibe_pedido_titular: datos.recibePedidoTitular,
         receptor_nombre: datos.recibePedidoTitular ? null : datos.receptorNombre,
         receptor_apellido: datos.recibePedidoTitular ? null : datos.receptorApellido,
-        receptor_telefono: datos.recibePedidoTitular ? null : datos.receptorTelefono,
+        receptor_telefono: datos.receptorTelefono?.trim() || null,
     });
 
     if (error) {

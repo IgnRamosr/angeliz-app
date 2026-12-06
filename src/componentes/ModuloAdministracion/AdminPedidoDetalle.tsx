@@ -117,7 +117,6 @@ function BotonesItem({
   );
 }
 
-
 function aSeleccionesOpcion(raw: unknown): SeleccionOpcion[] {
   let arr: any = raw;
   if (typeof raw === "string") {
@@ -392,18 +391,19 @@ export default function AdminPedidoDetalle() {
       { etiqueta: "Tipo de vivienda", valor: e.depto_o_casa },
       { etiqueta: "N° departamento", valor: e.numero_departamento },
       { etiqueta: "Observación", valor: e.observacion },
+      {
+        etiqueta: "Teléfono de contacto adicional",
+        valor: e.receptor_telefono,
+      },
     ];
 
     if (e.recibe_pedido_titular === false) {
-      campos.push(
-        {
-          etiqueta: "Recibe",
-          valor: [e.receptor_nombre, e.receptor_apellido]
-            .filter(Boolean)
-            .join(" "),
-        },
-        { etiqueta: "Teléfono de quien recibe", valor: e.receptor_telefono },
-      );
+      campos.push({
+        etiqueta: "Recibe",
+        valor: [e.receptor_nombre, e.receptor_apellido]
+          .filter(Boolean)
+          .join(" "),
+      });
     }
 
     return campos.filter(
@@ -414,34 +414,40 @@ export default function AdminPedidoDetalle() {
     );
   }, [cabecera]);
 
-async function handleGuardarEstado() {
-  if (!estado) return;
-  setGuardandoEstado(true);
-  try {
-    await actualizarEstadoPedido(pedidoId, estado);
-    setCabecera((c: any) => (c ? { ...c, estado } : c));
+  async function handleGuardarEstado() {
+    if (!estado) return;
+    setGuardandoEstado(true);
+    try {
+      await actualizarEstadoPedido(pedidoId, estado);
+      setCabecera((c: any) => (c ? { ...c, estado } : c));
 
-    supabase.functions
-      .invoke("enviar-email-estado", { body: { pedidoId, nuevoEstado: estado } })
-      .catch((e) => console.warn("No se pudo enviar correo:", e?.message));
+      supabase.functions
+        .invoke("enviar-email-estado", {
+          body: { pedidoId, nuevoEstado: estado },
+        })
+        .catch((e) => console.warn("No se pudo enviar correo:", e?.message));
 
-    // Calendar: agenda al confirmar, quita si se cancela
-    if (estado === "Confirmado" || estado === "Cancelado") {
-      const { error } = await supabase.functions.invoke("agendar-calendar", {
-        body: { pedidoId },
-      });
-      if (error) toast.warning("Estado guardado, pero no se pudo actualizar Google Calendar.");
-      else if (estado === "Confirmado") toast.success("Pedido agendado en Google Calendar");
+      // Calendar: agenda al confirmar, quita si se cancela
+      if (estado === "Confirmado" || estado === "Cancelado") {
+        const { error } = await supabase.functions.invoke("agendar-calendar", {
+          body: { pedidoId },
+        });
+        if (error)
+          toast.warning(
+            "Estado guardado, pero no se pudo actualizar Google Calendar.",
+          );
+        else if (estado === "Confirmado")
+          toast.success("Pedido agendado en Google Calendar");
+      }
+
+      setEstadoGuardado(true);
+      setTimeout(() => setEstadoGuardado(false), 3000);
+    } catch (e) {
+      console.error("Error al actualizar estado:", e);
+    } finally {
+      setGuardandoEstado(false);
     }
-
-    setEstadoGuardado(true);
-    setTimeout(() => setEstadoGuardado(false), 3000);
-  } catch (e) {
-    console.error("Error al actualizar estado:", e);
-  } finally {
-    setGuardandoEstado(false);
   }
-}
 
   async function handleDescargarPdfEntrega() {
     if (!cabecera) return;
@@ -1085,7 +1091,6 @@ async function handleGuardarEstado() {
                       </tbody>
                     </table>
                   </div>
-
 
                   {/* Mobile - Tortas */}
                   <div className="lg:hidden space-y-4">

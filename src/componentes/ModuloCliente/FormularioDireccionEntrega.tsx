@@ -50,10 +50,11 @@ export const FormularioDireccionEntrega = forwardRef<FormularioDireccionEntregaR
             nuevosErrores.numeroDepto = 'El número de departamento es requerido';
         }
 
+        if (!datos.receptorTelefono?.trim()) nuevosErrores.receptorTelefono = 'El teléfono de contacto es requerido';
+
         if (!datos.recibePedidoTitular) {
             if (!datos.receptorNombre?.trim()) nuevosErrores.receptorNombre = 'El nombre de quien recibe es requerido';
             if (!datos.receptorApellido?.trim()) nuevosErrores.receptorApellido = 'El apellido de quien recibe es requerido';
-            if (!datos.receptorTelefono?.trim()) nuevosErrores.receptorTelefono = 'El teléfono de contacto es requerido';
         }
 
         setErrors(nuevosErrores);
@@ -65,6 +66,10 @@ export const FormularioDireccionEntrega = forwardRef<FormularioDireccionEntregaR
             if (validar()) return datos;
             return null;
         },
+        marcarErrorTelefono: (mensaje: string) => {
+            setErrors(prev => ({ ...prev, receptorTelefono: mensaje }));
+        },
+
     }));
 
     return (
