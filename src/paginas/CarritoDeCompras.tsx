@@ -510,7 +510,7 @@ export const CarritoDeCompras = () => {
                           className="flex-1 sm:flex-none bg-[#C9A742] hover:bg-[#6F2521] text-white px-4 py-2 rounded-lg font-medium hover:shadow-md hover:cursor-pointer transition-all duration-300 flex items-center justify-center gap-2 text-sm"
                         >
                           <Edit3 className="w-4 h-4" />
-                          Actualizar
+                          Modificar
                         </button>
 
                         <button

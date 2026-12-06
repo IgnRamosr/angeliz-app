@@ -414,27 +414,34 @@ export default function AdminPedidoDetalle() {
     );
   }, [cabecera]);
 
-  async function handleGuardarEstado() {
-    if (!estado) return;
-    setGuardandoEstado(true);
-    try {
-      await actualizarEstadoPedido(pedidoId, estado);
-      setCabecera((c: any) => (c ? { ...c, estado } : c));
+async function handleGuardarEstado() {
+  if (!estado) return;
+  setGuardandoEstado(true);
+  try {
+    await actualizarEstadoPedido(pedidoId, estado);
+    setCabecera((c: any) => (c ? { ...c, estado } : c));
 
-      supabase.functions
-        .invoke("enviar-email-estado", {
-          body: { pedidoId, nuevoEstado: estado },
-        })
-        .catch((e) => console.warn("No se pudo enviar correo:", e?.message));
+    supabase.functions
+      .invoke("enviar-email-estado", { body: { pedidoId, nuevoEstado: estado } })
+      .catch((e) => console.warn("No se pudo enviar correo:", e?.message));
 
-      setEstadoGuardado(true);
-      setTimeout(() => setEstadoGuardado(false), 3000);
-    } catch (e) {
-      console.error("Error al actualizar estado:", e);
-    } finally {
-      setGuardandoEstado(false);
+    // Calendar: agenda al confirmar, quita si se cancela
+    if (estado === "Confirmado" || estado === "Cancelado") {
+      const { error } = await supabase.functions.invoke("agendar-calendar", {
+        body: { pedidoId },
+      });
+      if (error) toast.warning("Estado guardado, pero no se pudo actualizar Google Calendar.");
+      else if (estado === "Confirmado") toast.success("Pedido agendado en Google Calendar");
     }
+
+    setEstadoGuardado(true);
+    setTimeout(() => setEstadoGuardado(false), 3000);
+  } catch (e) {
+    console.error("Error al actualizar estado:", e);
+  } finally {
+    setGuardandoEstado(false);
   }
+}
 
   async function handleDescargarPdfEntrega() {
     if (!cabecera) return;
