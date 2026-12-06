@@ -3,8 +3,14 @@
 import type { CarritoItem, DatosEntregaDelivery, DatosEnvioPedido  } from "../assets/types-interfaces/types";
 import type { datosFormContacto } from '../assets/types-interfaces/interfaces';
 import { supabase } from "../supabase/supabaseClient"
+import { obtenerMetodo, calcularCostoEnvio } from "../utils/MetodoEnvio";
 
 
+
+const parseFechaLocal = (iso: string) => {
+    const [y, m, d] = iso.split("T")[0].split("-").map(Number);
+    return new Date(y, m - 1, d);
+};
 
 export const obtenerUsuario = async () => {
     const {data, error} = await supabase.auth.getUser();
@@ -55,6 +61,10 @@ const promoverCuentaAnonima = async (correo: string, password: string) => {
 
 
 const insertarPedido = async (usuarioId: string | undefined, contactoId: number | null, datosEnvio: DatosEnvioPedido) => {
+    const costoEnvio = calcularCostoEnvio(
+        obtenerMetodo(datosEnvio.metodoEnvio),
+        parseFechaLocal(datosEnvio.fechaEntrega),
+    );
     const {data, error} = await supabase
     .from("pedidos")
     .insert({
@@ -64,11 +74,12 @@ const insertarPedido = async (usuarioId: string | undefined, contactoId: number 
         metodo_envio: datosEnvio.metodoEnvio,
         hora_retiro: datosEnvio.horaRetiro ?? null,
         fecha_entrega: datosEnvio.fechaEntrega,
+        costo_envio: costoEnvio,
     })
     .select("id").single();
 
     if(error){
-        console.error("Error insertando pedido:", error.message);
+        throw new Error(`Error insertando pedido: ${error.message}`);
     }
 
     return data!.id;

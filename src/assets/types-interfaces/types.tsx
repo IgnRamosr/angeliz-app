@@ -54,7 +54,7 @@ export type DatosEnvioPedido = {metodoEnvio: string; horaRetiro?: string; fechaE
 
 export type EstadoPedido = "En revisión" | "Contactado" | "Confirmado" | "En camino" | "Entregado" | "Cancelado";
 
-export type PedidoConItems = {id: number; usuario_id: string; fecha_solicitud: string; items_pedido: ItemPedido[], estado: EstadoPedido, metodo_envio?: string | null; hora_retiro?: string | null; fecha_entrega?: string | null;  };
+export type PedidoConItems = {id: number; usuario_id: string; fecha_solicitud: string; items_pedido: ItemPedido[], estado: EstadoPedido, metodo_envio?: string | null; hora_retiro?: string | null; fecha_entrega?: string | null; costo_envio?: number | null;  };
 
 export type ItemPedido = { id: number; producto_id: number; nombre:ProductoNombre;  subtotal: number, formulario_torta: FormularioTorta, formulario_galletas: FormularioGalletas, formulario_minicake: FormularioMiniCake, formulario_navidad: FormularioNavidad };
 

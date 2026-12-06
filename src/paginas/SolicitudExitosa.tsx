@@ -8,7 +8,7 @@ export const AgradecimientoPostCompra = () => {
 
     const redirigir = useNavigate();
 
-    const [segundosRestantes, setSegundosRestantes] = useState<number>(20);
+    const [segundosRestantes, setSegundosRestantes] = useState<number>(60);
 
     const navidad = esTemporadaNavidena();
     const fondo = navidad

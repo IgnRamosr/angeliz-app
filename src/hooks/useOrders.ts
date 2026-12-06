@@ -38,6 +38,7 @@
                         metodo_envio, 
                         hora_retiro, 
                         fecha_entrega,
+                        costo_envio,
                         items_pedido(
                             id, producto_id, subtotal,
                             nombre:productos(nombre),
@@ -96,6 +97,7 @@
             metodo_envio: filas[0].pedido_metodo_envio,
             hora_retiro: filas[0].pedido_hora_retiro,
             fecha_entrega: filas[0].pedido_fecha_entrega,
+            costo_envio: filas[0].pedido_costo_envio ?? 0,
             entrega,
         }
         : null;

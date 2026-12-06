@@ -8,7 +8,7 @@ import {
   modificarItemPedido,
   obtenerOpcionesEdicion,
   obtenerCatalogoProductos,
-  agregarItemPedido
+  agregarItemPedido,
 } from "../../hooks/useOrders";
 import { descargarPdfEntrega } from "../../utils/pdfEntrega";
 import type { EstadoPedido } from "../../assets/types-interfaces/types";
@@ -66,23 +66,20 @@ import {
   openWhatsApp,
   normalizarSelecciones,
   fmtCLP,
-  totalItems,
   cantidadItem,
   precioUnitario,
+  totalPedido,
 } from "../../utils/whatsapp";
 import { importarImagenReferenciaPorRuta } from "../../hooks/useUploadImageSupabase";
 import { ymd } from "../../utils/fechas";
 import { supabase } from "../../supabase/supabaseClient";
 import { toast } from "react-toastify";
 
-
 const ESTADOS_EDITABLES: EstadoPedido[] = [
   "En revisión",
   "Contactado",
   "Confirmado",
 ];
-
-
 
 function BotonesItem({
   onEditar,
@@ -107,7 +104,11 @@ function BotonesItem({
         type="button"
         onClick={onEliminar}
         disabled={disabledEliminar}
-        title={disabledEliminar ? "El pedido debe tener al menos un ítem" : "Quitar ítem"}
+        title={
+          disabledEliminar
+            ? "El pedido debe tener al menos un ítem"
+            : "Quitar ítem"
+        }
         className="p-2 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-gray-400 disabled:hover:bg-transparent"
       >
         <Trash2 className="w-5 h-5" />
@@ -115,6 +116,7 @@ function BotonesItem({
     </div>
   );
 }
+
 
 function aSeleccionesOpcion(raw: unknown): SeleccionOpcion[] {
   let arr: any = raw;
@@ -235,7 +237,9 @@ function ModalAgregarProducto({
                         onClick={() => setElegido(p)}
                         className="w-full flex items-center justify-between px-4 py-3 rounded-xl border-2 border-gray-200 text-left hover:border-[#6F2521] transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-gray-200"
                       >
-                        <span className="font-medium text-gray-800">{p.nombre}</span>
+                        <span className="font-medium text-gray-800">
+                          {p.nombre}
+                        </span>
                         <span className="text-xs text-gray-500">
                           {soportado ? p.tipo_formulario : "próximamente"}
                         </span>
@@ -301,7 +305,6 @@ export default function AdminPedidoDetalle() {
   const [huboCambios, setHuboCambios] = useState(false);
   const [confirmandoFin, setConfirmandoFin] = useState(false);
   const [notificando, setNotificando] = useState(false);
-
 
   async function handleAgregarNavidad(
     producto: ProductoCatalogo,
@@ -369,6 +372,47 @@ export default function AdminPedidoDetalle() {
       }
     })();
   }, [pedidoId]);
+
+  const esDelivery = !!cabecera?.metodo_envio
+    ?.toLowerCase()
+    .includes("delivery");
+
+  const camposEntrega = useMemo(() => {
+    const e = cabecera?.entrega;
+    if (!e) return [];
+
+    const campos: { etiqueta: string; valor: string }[] = [
+      {
+        etiqueta: "Recibe el titular",
+        valor: e.recibe_pedido_titular ? "Sí" : "No",
+      },
+      { etiqueta: "Dirección", valor: e.direccion },
+      { etiqueta: "Comuna", valor: e.comuna },
+      { etiqueta: "Calle de referencia", valor: e.calle_referencia },
+      { etiqueta: "Tipo de vivienda", valor: e.depto_o_casa },
+      { etiqueta: "N° departamento", valor: e.numero_departamento },
+      { etiqueta: "Observación", valor: e.observacion },
+    ];
+
+    if (e.recibe_pedido_titular === false) {
+      campos.push(
+        {
+          etiqueta: "Recibe",
+          valor: [e.receptor_nombre, e.receptor_apellido]
+            .filter(Boolean)
+            .join(" "),
+        },
+        { etiqueta: "Teléfono de quien recibe", valor: e.receptor_telefono },
+      );
+    }
+
+    return campos.filter(
+      (c) =>
+        c.valor !== null &&
+        c.valor !== undefined &&
+        String(c.valor).trim() !== "",
+    );
+  }, [cabecera]);
 
   async function handleGuardarEstado() {
     if (!estado) return;
@@ -441,6 +485,7 @@ export default function AdminPedidoDetalle() {
       fecha_entrega: cabecera.fecha_entrega,
       metodo_envio: cabecera.metodo_envio,
       hora_retiro: cabecera.hora_retiro,
+      costo_envio: cabecera.costo_envio,
       items: itemsAdaptados,
     });
   }, [cabecera, items]);
@@ -528,9 +573,9 @@ export default function AdminPedidoDetalle() {
   }
 
   const fechaHoy = new Date().toLocaleString("es-CL", {
-  dateStyle: "medium",
-  timeStyle: "short",
-});
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
 
   // Estados de carga y error
   if (cargando) {
@@ -675,7 +720,7 @@ export default function AdminPedidoDetalle() {
                   WhatsApp
                 </button>
 
-                {cabecera.metodo_envio?.toLowerCase().includes('delivery') && (
+                {cabecera.metodo_envio?.toLowerCase().includes("delivery") && (
                   <button
                     type="button"
                     onClick={handleDescargarPdfEntrega}
@@ -732,10 +777,11 @@ export default function AdminPedidoDetalle() {
                   <button
                     type="button"
                     onClick={handleClickEdicion}
-                    className={`inline-flex items-center gap-2 px-5 py-2 rounded-xl font-semibold text-sm border-2 transition-all ${editando
-                      ? "bg-[#6F2521]/10 border-[#6F2521] text-[#6F2521]"
-                      : "bg-white border-gray-200 text-gray-700 hover:border-[#6F2521] hover:text-[#6F2521]"
-                      }`}
+                    className={`inline-flex items-center gap-2 px-5 py-2 rounded-xl font-semibold text-sm border-2 transition-all ${
+                      editando
+                        ? "bg-[#6F2521]/10 border-[#6F2521] text-[#6F2521]"
+                        : "bg-white border-gray-200 text-gray-700 hover:border-[#6F2521] hover:text-[#6F2521]"
+                    }`}
                   >
                     <Pencil className="w-4 h-4" />
                     {editando ? "Terminar edición" : "Editar pedido"}
@@ -850,8 +896,8 @@ export default function AdminPedidoDetalle() {
                     <p className="font-semibold text-gray-800">
                       {cabecera.fecha_entrega
                         ? new Date(cabecera.fecha_entrega).toLocaleDateString(
-                          "es-CL",
-                        )
+                            "es-CL",
+                          )
                         : "—"}
                     </p>
                   </div>
@@ -874,6 +920,27 @@ export default function AdminPedidoDetalle() {
                 </div>
               </div>
             </div>
+            {esDelivery && camposEntrega.length > 0 && (
+              <div className="mt-6">
+                <h3 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
+                  <Truck className="w-5 h-5 text-[#6F2521]" />
+                  Datos de delivery
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {camposEntrega.map(({ etiqueta, valor }) => (
+                    <div
+                      key={etiqueta}
+                      className="bg-gray-50 rounded-xl p-4 border border-gray-200"
+                    >
+                      <p className="text-xs text-gray-500 mb-1">{etiqueta}</p>
+                      <p className="font-semibold text-gray-800 break-words">
+                        {valor}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -1011,6 +1078,7 @@ export default function AdminPedidoDetalle() {
                       </tbody>
                     </table>
                   </div>
+
 
                   {/* Mobile - Tortas */}
                   <div className="lg:hidden space-y-4">
@@ -1376,7 +1444,6 @@ export default function AdminPedidoDetalle() {
                                     />
                                   )}
                                 </div>
-
                               </td>
                               <td className="p-4">
                                 <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-purple-50 text-purple-700 rounded-lg text-sm font-medium">
@@ -1750,7 +1817,7 @@ export default function AdminPedidoDetalle() {
                           const descuadra =
                             it.subtotal != null &&
                             Math.round(esperado) !==
-                            Math.round(Number(it.subtotal));
+                              Math.round(Number(it.subtotal));
                           return (
                             <tr key={it.item_id}>
                               <td className="px-4 py-3 text-gray-700">
@@ -1780,10 +1847,21 @@ export default function AdminPedidoDetalle() {
                     </table>
                   </div>
 
+                  {(cabecera.costo_envio ?? 0) > 0 && (
+                    <div className="flex items-center justify-between px-4 py-3 border-t border-gray-200 text-sm">
+                      <span className="text-gray-700">
+                        Envío ({cabecera.metodo_envio})
+                      </span>
+                      <span className="font-medium text-gray-800">
+                        {fmtCLP(cabecera.costo_envio)}
+                      </span>
+                    </div>
+                  )}
+
                   <div className="flex items-center justify-between px-4 py-4 bg-[#6F2521]/5 border-t border-gray-200">
                     <span className="font-semibold text-gray-800">Total</span>
                     <span className="text-xl font-bold text-[#6F2521]">
-                      {fmtCLP(totalItems(items))}
+                      {fmtCLP(totalPedido(items, cabecera.costo_envio))}
                     </span>
                   </div>
                 </div>
@@ -1895,8 +1973,8 @@ export default function AdminPedidoDetalle() {
               <span className="font-semibold">
                 {itemAEliminar.producto_nombre ?? "el producto"}
               </span>{" "}
-              del pedido #{cabecera.pedido_id}, junto con su imagen de referencia.
-              Esta acción no se puede deshacer.
+              del pedido #{cabecera.pedido_id}, junto con su imagen de
+              referencia. Esta acción no se puede deshacer.
             </p>
             <div className="flex gap-3">
               <button
@@ -1937,7 +2015,9 @@ export default function AdminPedidoDetalle() {
             className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="text-xl font-bold text-gray-800 mb-1">Editar ítem</h3>
+            <h3 className="text-xl font-bold text-gray-800 mb-1">
+              Editar ítem
+            </h3>
             <p className="text-sm text-gray-500 mb-5">
               {itemAEditar.producto_nombre ?? "Producto"}
             </p>
@@ -1949,12 +2029,16 @@ export default function AdminPedidoDetalle() {
                     Tamaño
                     <select
                       value={form.tamano_id ?? ""}
-                      onChange={(e) => setForm((f) => ({ ...f, tamano_id: e.target.value }))}
+                      onChange={(e) =>
+                        setForm((f) => ({ ...f, tamano_id: e.target.value }))
+                      }
                       className="mt-1 w-full px-3 py-2 border-2 border-gray-200 rounded-xl"
                     >
                       <option value="">— Sin tamaño —</option>
                       {opciones.tamanos.map((t) => (
-                        <option key={t.id} value={t.id}>{t.tamano}</option>
+                        <option key={t.id} value={t.id}>
+                          {t.tamano}
+                        </option>
                       ))}
                     </select>
                   </label>
@@ -1963,7 +2047,10 @@ export default function AdminPedidoDetalle() {
                       type="checkbox"
                       checked={!!form.agregar_nombre_edad}
                       onChange={(e) =>
-                        setForm((f) => ({ ...f, agregar_nombre_edad: e.target.checked }))
+                        setForm((f) => ({
+                          ...f,
+                          agregar_nombre_edad: e.target.checked,
+                        }))
                       }
                     />
                     Personalizado (nombre y edad)
@@ -1973,41 +2060,49 @@ export default function AdminPedidoDetalle() {
 
               {(itemAEditar.tipo_formulario === "torta" ||
                 itemAEditar.tipo_formulario === "minicake") && (
-                  <label className="block text-sm font-medium text-gray-700">
-                    Sabor
-                    <select
-                      value={form.sabor_id ?? ""}
-                      onChange={(e) => setForm((f) => ({ ...f, sabor_id: e.target.value }))}
-                      className="mt-1 w-full px-3 py-2 border-2 border-gray-200 rounded-xl"
-                    >
-                      <option value="">— Sin sabor —</option>
-                      {opciones.sabores.map((s) => (
-                        <option key={s.id} value={s.id}>{s.nombre}</option>
-                      ))}
-                    </select>
-                  </label>
-                )}
+                <label className="block text-sm font-medium text-gray-700">
+                  Sabor
+                  <select
+                    value={form.sabor_id ?? ""}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, sabor_id: e.target.value }))
+                    }
+                    className="mt-1 w-full px-3 py-2 border-2 border-gray-200 rounded-xl"
+                  >
+                    <option value="">— Sin sabor —</option>
+                    {opciones.sabores.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.nombre}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
 
               {(itemAEditar.tipo_formulario === "galletas" ||
                 itemAEditar.tipo_formulario === "navidad") && (
-                  <label className="block text-sm font-medium text-gray-700">
-                    Cantidad
-                    <input
-                      type="number"
-                      min={1}
-                      value={form.cantidad ?? 1}
-                      onChange={(e) => setForm((f) => ({ ...f, cantidad: e.target.value }))}
-                      className="mt-1 w-full px-3 py-2 border-2 border-gray-200 rounded-xl"
-                    />
-                  </label>
-                )}
+                <label className="block text-sm font-medium text-gray-700">
+                  Cantidad
+                  <input
+                    type="number"
+                    min={1}
+                    value={form.cantidad ?? 1}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, cantidad: e.target.value }))
+                    }
+                    className="mt-1 w-full px-3 py-2 border-2 border-gray-200 rounded-xl"
+                  />
+                </label>
+              )}
 
               <label className="block text-sm font-medium text-gray-700">
                 Detalle
                 <textarea
                   rows={4}
                   value={form.detalle ?? ""}
-                  onChange={(e) => setForm((f) => ({ ...f, detalle: e.target.value }))}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, detalle: e.target.value }))
+                  }
                   className="mt-1 w-full px-3 py-2 border-2 border-gray-200 rounded-xl"
                 />
               </label>
@@ -2028,7 +2123,9 @@ export default function AdminPedidoDetalle() {
                 disabled={guardandoEdicion}
                 className="flex-1 px-4 py-3 rounded-xl bg-[#6F2521] text-white font-semibold hover:bg-[#5a1e1a] disabled:opacity-50 flex items-center justify-center gap-2"
               >
-                {guardandoEdicion && <Loader2 className="w-5 h-5 animate-spin" />}
+                {guardandoEdicion && (
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                )}
                 {guardandoEdicion ? "Guardando..." : "Guardar"}
               </button>
             </div>

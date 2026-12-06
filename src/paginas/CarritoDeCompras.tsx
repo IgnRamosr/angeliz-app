@@ -55,6 +55,7 @@ import {
   esHoy,
   obtenerReglaFecha,
   metodoDisponibleEnFecha,
+  calcularCostoEnvio,
 } from "../utils/MetodoEnvio";
 import { useDiasBloqueados } from "../hooks/useDisponibility";
 
@@ -83,6 +84,8 @@ export const CarritoDeCompras = () => {
 
   const { estaBloqueado } = useDiasBloqueados();
 
+  const metodo = obtenerMetodo(metodoEnvio);
+
   const fechaDisponible = (d: Date) =>
     fechaPermitida(metodo, d) && !estaBloqueado(d);
 
@@ -91,11 +94,13 @@ export const CarritoDeCompras = () => {
     ? "fondo-navidad"
     : "bg-gradient-to-br from-pink-50 via-white to-purple-50";
 
-  const metodo = obtenerMetodo(metodoEnvio);
   const rango = obtenerRangoHorario(metodo, fechaEntrega);
   const reglaFecha = obtenerReglaFecha(fechaEntrega);
 
   const esDelivery = !!metodo?.sinHora;
+
+  const costoEnvio = calcularCostoEnvio(metodo, fechaEntrega);
+  const envioPendiente = esDelivery && !fechaEntrega;
 
   const cambiarMetodo = (valor: string) => {
     setMetodoEnvio(valor);
@@ -262,6 +267,8 @@ export const CarritoDeCompras = () => {
   const totalNavidad = items
     .filter((i) => i.tipo_formulario === "navidad")
     .reduce((suma, i) => suma + subtotal(i), 0);
+
+  const totalConEnvio = totalNavidad + costoEnvio;
 
   if (loading) {
     return (
@@ -648,13 +655,27 @@ export const CarritoDeCompras = () => {
                 metodoEnvio={metodoEnvio}
                 horaRetiro={horaRetiro}
                 confirmando={confirmando}
-                total={totalNavidad}
+                total={totalConEnvio}
+                costoEnvio={costoEnvio}
+                envioPendiente={envioPendiente}
                 onConfirmar={manejarConfirmacion}
               />
             </aside>
           ) : (
             /* Botón de Confirmación */
             <div className="sticky bottom-4 bg-white rounded-2xl shadow-2xl p-4 sm:p-6">
+              {metodoEnvio && (
+                <div className="flex justify-between text-sm text-gray-700 mb-3">
+                  <span>Envío</span>
+                  <span className="font-semibold">
+                    {envioPendiente
+                      ? "Elige una fecha"
+                      : costoEnvio > 0
+                        ? formatearPrecio(costoEnvio)
+                        : "Sin costo"}
+                  </span>
+                </div>
+              )}
               <button
                 onClick={manejarConfirmacion}
                 disabled={confirmando}

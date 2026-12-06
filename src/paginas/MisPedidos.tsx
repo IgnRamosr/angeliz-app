@@ -634,11 +634,13 @@ export const MisPedidos = () => {
 
         <div className="space-y-4">
           {items.map((pedido) => {
-            const isOpen = pedidosAbiertos.has(pedido.id);
-            const totalPedido = pedido.items_pedido.reduce(
+            const subtotalItems = pedido.items_pedido.reduce(
               (suma, it) => suma + ((it as any).subtotal ?? 0),
               0,
             );
+            const envio = pedido.costo_envio ?? 0;
+            const totalConEnvio = subtotalItems + envio;
+            const isOpen = pedidosAbiertos.has(pedido.id);
 
             return (
               <div
@@ -706,7 +708,8 @@ export const MisPedidos = () => {
                           <div className="flex items-start gap-2 text-sm text-gray-600">
                             <Truck className="w-4 h-4 text-green-500 flex-shrink-0 mt-0.5" />
                             <span>
-                              <strong>Opción de entrega:</strong> {pedido.metodo_envio}
+                              <strong>Opción de entrega:</strong>{" "}
+                              {pedido.metodo_envio}
                               {pedido.hora_retiro
                                 ? ` (${pedido.hora_retiro})`
                                 : ""}
@@ -825,14 +828,32 @@ export const MisPedidos = () => {
                           </div>
                         );
                       })}
-                      {totalPedido > 0 && (
-                        <div className="flex items-baseline justify-between gap-3 rounded-xl border-2 border-[#D8B24A] bg-[#1F4A3A] px-5 py-4 text-white">
-                          <span className="text-sm font-bold tracking-widest text-[#D8B24A]">
-                            TOTAL
-                          </span>
-                          <span className="text-2xl font-extrabold">
-                            {formatearPrecio(totalPedido)}
-                          </span>
+                      {totalConEnvio > 0 && (
+                        <div className="rounded-xl border-2 border-[#D8B24A] bg-[#1F4A3A] px-5 py-4 text-white space-y-2">
+                          {envio > 0 && (
+                            <>
+                              <div className="flex justify-between gap-3 text-sm text-[#E8F1EC]">
+                                <span>Subtotal</span>
+                                <span className="font-semibold">
+                                  {formatearPrecio(subtotalItems)}
+                                </span>
+                              </div>
+                              <div className="flex justify-between gap-3 text-sm text-[#E8F1EC]">
+                                <span>Envío</span>
+                                <span className="font-semibold">
+                                  {formatearPrecio(envio)}
+                                </span>
+                              </div>
+                            </>
+                          )}
+                          <div className="flex items-baseline justify-between gap-3">
+                            <span className="text-sm font-bold tracking-widest text-[#D8B24A]">
+                              TOTAL
+                            </span>
+                            <span className="text-2xl font-extrabold">
+                              {formatearPrecio(totalConEnvio)}
+                            </span>
+                          </div>
                         </div>
                       )}
                     </div>
