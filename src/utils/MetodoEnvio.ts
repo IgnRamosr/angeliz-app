@@ -149,8 +149,8 @@
         fechaMinima: new Date(2026, 11, 9),
     },
     {
-        value: "Delivery en Santiago Urbano",
-        label: "Delivery en Santiago Urbano",
+        value: "Delivery Santiago Urbano",
+        label: "Delivery Santiago Urbano",
         soloDiasHabiles: true,
         horario: { desde: "12:30", hasta: "21:30" },
         mensaje:
