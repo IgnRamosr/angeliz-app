@@ -276,6 +276,12 @@ function ModalAgregarProducto({
   );
 }
 
+const fmtFechaEntrega = (iso?: string | null) => {
+  if (!iso) return "—";
+  const [y, m, d] = iso.split("T")[0].split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("es-CL");
+};
+
 export default function AdminPedidoDetalle() {
   const { id } = useParams();
   const pedidoId = Number(id);
@@ -906,12 +912,7 @@ export default function AdminPedidoDetalle() {
                     <p className="text-xs text-gray-500 mb-1">
                       Fecha de entrega
                     </p>
-                    <p className="font-semibold text-gray-800">
-                      {cabecera.fecha_entrega
-                        ? new Date(cabecera.fecha_entrega).toLocaleDateString(
-                            "es-CL",
-                          )
-                        : "—"}
+                    <p className="font-semibold text-gray-800"> {fmtFechaEntrega(cabecera.fecha_entrega)}
                     </p>
                   </div>
                 </div>

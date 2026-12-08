@@ -95,7 +95,7 @@
     if (!metodo || !fecha) return 0;
 
     switch (metodo.value) {
-        case "Delivery en Santiago Urbano": {
+        case "Delivery Santiago Urbano": {
         const reducida = FECHAS_TARIFA_REDUCIDA.some(
             (f) => f.dia === fecha.getDate() && f.mes === fecha.getMonth(),
         );
