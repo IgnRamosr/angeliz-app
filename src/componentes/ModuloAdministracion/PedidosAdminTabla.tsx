@@ -265,6 +265,17 @@ export default function PedidosAdminTabla() {
       const nombreCompleto = (p: PedidoResumen) =>
         `${p.contacto_nombre ?? ""} ${p.contacto_apellido ?? ""}`.trim();
 
+      const agregarComoImagenes = async (
+        doc: Awaited<ReturnType<typeof generarPdfEntrega>>,
+        nombreBase: string,
+      ) => {
+        const imagenes = await pdfAImagenes(doc);
+        imagenes.forEach((blob, i) => {
+          const sufijo = imagenes.length > 1 ? `-p${i + 1}` : "";
+          zip.file(`${nombreBase}${sufijo}.png`, blob);
+        });
+      };
+
       for (const p of delivery) {
         const entrega = entregasPorPedido.get(p.id);
         const doc = await generarPdfEntrega({
@@ -280,7 +291,7 @@ export default function PedidosAdminTabla() {
           receptorApellido: entrega?.receptor_apellido ?? null,
           receptorTelefono: entrega?.receptor_telefono ?? null,
         });
-        zip.file(`pedido-${p.id}-delivery.pdf`, doc.output("arraybuffer"));
+        await agregarComoImagenes(doc, `pedido-${p.id}-delivery`);
       }
 
       for (const p of retiro) {
@@ -294,10 +305,7 @@ export default function PedidosAdminTabla() {
         });
 
         const imagenes = await pdfAImagenes(doc);
-        imagenes.forEach((blob, i) => {
-          const sufijo = imagenes.length > 1 ? `-p${i + 1}` : "";
-          zip.file(`pedido-${p.id}-resumen${sufijo}.png`, blob);
-        });
+        imagenes.forEach(async (blob, i) => {await agregarComoImagenes(doc, `pedido-${p.id}-resumen`);});
       }
 
       const blob = await zip.generateAsync({ type: "blob" });
@@ -309,7 +317,7 @@ export default function PedidosAdminTabla() {
       URL.revokeObjectURL(url);
     } catch (e) {
       console.error("Error generando el zip de pedidos:", e);
-      toast.error("No se pudieron generar los archivos");
+      toast.error("No se pudieron generar las imágenes");
     } finally {
       setDescargandoZip(false);
     }
