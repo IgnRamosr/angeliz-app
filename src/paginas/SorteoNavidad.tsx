@@ -6,9 +6,9 @@
     const logo = new URL("../assets/imagenes/logo.png", import.meta.url).href; // ← ajusta a tu logo
 
     // Completa con los datos reales del sorteo
-    const PREMIO = "Un pack navideño de galletas temáticas";
-    const FECHA_CIERRE = "__ de diciembre";
-    const FECHA_SORTEO = "__ de diciembre";
+    const PREMIO = "Un canastito navideño o un set duo a elección";
+    const FECHA_CIERRE = "20 de diciembre";
+    const FECHA_SORTEO = "21 de diciembre";
 
     const NIEVE = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cg fill='none' stroke='%23b8923a' stroke-width='1.2' stroke-linecap='round' opacity='.35'%3E%3Cpath transform='translate(26 30)' d='M0-7V7M-6-3.5L6 3.5M-6 3.5L6-3.5'/%3E%3Cpath transform='translate(118 52) scale(.7)' d='M0-7V7M-6-3.5L6 3.5M-6 3.5L6-3.5'/%3E%3Cpath transform='translate(70 118) scale(1.2)' d='M0-7V7M-6-3.5L6 3.5M-6 3.5L6-3.5'/%3E%3Cpath transform='translate(138 140) scale(.6)' d='M0-7V7M-6-3.5L6 3.5M-6 3.5L6-3.5'/%3E%3C/g%3E%3Cg fill='%23b8923a' opacity='.3'%3E%3Ccircle cx='92' cy='22' r='1.6'/%3E%3Ccircle cx='20' cy='96' r='1.3'/%3E%3Ccircle cx='150' cy='98' r='1.5'/%3E%3C/g%3E%3C/svg%3E")`;
 
