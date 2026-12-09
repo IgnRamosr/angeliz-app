@@ -5,13 +5,33 @@
 
     type Estado = "participante" | "ganador" | "descartado";
 
+    type Premio = "canastito" | "duo";
+
+    const PREMIOS: Record<
+    Premio,
+    { nombre: string; campo: "compro" | "comento"; detalle: string }
+    > = {
+    canastito: {
+        nombre: "Set canastito navideño",
+        campo: "compro",
+        detalle: "Compras desde $15.000",
+    },
+    duo: {
+        nombre: "Set dúo",
+        campo: "comento",
+        detalle: "Comentarios en Instagram",
+    },
+    };
+
     type Participante = {
     id: string;
     nombre: string;
-    telefono: string;
     instagram: string;
     estado: Estado;
     sorteado_en: string | null;
+    compro: boolean;
+    comento: boolean;
+    premio: Premio | null;
     };
 
     // Animación: ~20 cambios de nombre que se van frenando (≈4 segundos)
@@ -28,8 +48,8 @@
     const [sorteando, setSorteando] = useState(false);
     const [rodando, setRodando] = useState<Participante | null>(null);
     const [confirmarDescarte, setConfirmarDescarte] = useState(false);
-    const [copiado, setCopiado] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [premio, setPremio] = useState<Premio>("canastito");
     const timer = useRef<number | undefined>(undefined);
 
     useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -37,7 +57,7 @@
     const cargar = useCallback(async () => {
         const { data, error: err } = await supabase
         .from("sorteo_participantes")
-        .select("id, nombre, telefono, instagram, estado, sorteado_en")
+        .select("id, nombre, instagram, estado, sorteado_en, compro, comento, premio")
         .order("created_at", { ascending: true });
 
         if (err) {
@@ -52,12 +72,15 @@
         cargar();
     }, [cargar]);
 
-    const vigentes = lista.filter((p) => p.estado === "participante");
+    // Quienes siguen en juego, y de ellos los que corresponden al premio elegido
+    const enJuego = lista.filter((p) => p.estado === "participante");
+    const vigentes = enJuego.filter((p) => p[PREMIOS[premio].campo]);
     const ganadores = lista
         .filter((p) => p.estado === "ganador")
         .sort((a, b) => (b.sorteado_en ?? "").localeCompare(a.sorteado_en ?? ""));
     const descartados = lista.filter((p) => p.estado === "descartado");
-    const ultimoGanador = ganadores[0] ?? null;
+    const ganadoresPremio = ganadores.filter((g) => g.premio === premio);
+    const ultimoGanador = ganadoresPremio[0] ?? null;
     const mostrado = rodando ?? ultimoGanador;
 
     // Solo cosmético: el ganador real ya lo eligió la base de datos
@@ -87,16 +110,17 @@
         if (sorteando || vigentes.length === 0) return;
         setError(null);
         setConfirmarDescarte(false);
-        setCopiado(false);
         setSorteando(true);
 
-        const { data, error: err } = await supabase.rpc("sortear_ganador");
+        const { data, error: err } = await supabase.rpc("sortear_ganador", {
+        p_premio: premio,
+        });
 
         if (err || !data || (data as Participante[]).length === 0) {
         setSorteando(false);
         setError(
             err?.code === "P0002"
-            ? "No quedan participantes por sortear."
+            ? "No quedan participantes para este premio."
             : "No se pudo sortear. Revisa que tu sesión sea de administrador.",
         );
         return;
@@ -117,17 +141,6 @@
         return;
         }
         await cargar();
-    };
-
-    // El teléfono nunca se muestra en pantalla (es un en vivo): solo se copia
-    const copiarTelefono = async (p: Participante) => {
-        try {
-        await navigator.clipboard.writeText(p.telefono);
-        setCopiado(true);
-        window.setTimeout(() => setCopiado(false), 2000);
-        } catch {
-        setError("No se pudo copiar el teléfono.");
-        }
     };
 
     return (
@@ -168,15 +181,48 @@
             <p className="mt-1 text-[16px] font-medium text-[#1f4a38]">
             {cargando
                 ? "Cargando participantes…"
-                : `${vigentes.length} participante${vigentes.length === 1 ? "" : "s"} en juego`}
+                : `${vigentes.length} participante${vigentes.length === 1 ? "" : "s"} en juego para este premio`}
             </p>
 
+            {/* Selector de premio */}
+            <div className="mt-8 grid w-full grid-cols-1 gap-3 sm:grid-cols-2">
+            {(Object.keys(PREMIOS) as Premio[]).map((k) => {
+                const activo = premio === k;
+                const cantidad = enJuego.filter((p) => p[PREMIOS[k].campo]).length;
+                return (
+                <button
+                    key={k}
+                    onClick={() => {
+                    setPremio(k);
+                    setConfirmarDescarte(false);
+                    setError(null);
+                    }}
+                    disabled={sorteando}
+                    className={`rounded-2xl border px-4 py-3 text-left transition disabled:opacity-60 ${
+                    activo
+                        ? "border-[#1f4a38] bg-[#1f4a38] text-[#fffaf3]"
+                        : "border-[#c9a742] bg-white/70 text-[#3b1a1f] hover:bg-[#FDDEE8]"
+                    }`}
+                >
+                    <span className="block text-[16px] font-bold">
+                    {PREMIOS[k].nombre}
+                    </span>
+                    <span className="block text-[13px] opacity-80">
+                    {PREMIOS[k].detalle} · {cantidad} en juego
+                    </span>
+                </button>
+                );
+            })}
+            </div>
+
             {/* Escenario */}
-            <div className="mt-8 flex min-h-[280px] w-full flex-col items-center justify-center rounded-3xl border border-[#c9a742] bg-[#FDDEE8] p-8 text-center shadow-lg">
+            <div className="mt-6 flex min-h-[280px] w-full flex-col items-center justify-center rounded-3xl border border-[#c9a742] bg-[#FDDEE8] p-8 text-center shadow-lg">
             {mostrado ? (
                 <>
                 <p className="text-[16px] font-bold uppercase tracking-widest text-[#1f4a38]">
-                    {sorteando ? "Sorteando…" : "🎁 ¡Ganador/a!"}
+                    {sorteando
+                    ? `Sorteando ${PREMIOS[premio].nombre}…`
+                    : `🎁 ¡Ganador/a! ${PREMIOS[premio].nombre}`}
                 </p>
                 <p
                     className={`mt-4 break-words text-[44px] font-bold leading-tight text-[#b0305e] transition-opacity ${
@@ -198,13 +244,6 @@
 
                 {!sorteando && (
                     <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-                    <button
-                        onClick={() => copiarTelefono(mostrado)}
-                        className="rounded-full border border-[#1f4a38] px-5 py-2 text-[14px] font-bold text-[#1f4a38] hover:bg-[#1f4a38]/10"
-                    >
-                        {copiado ? "Copiado ✓" : "Copiar teléfono"}
-                    </button>
-
                     {!confirmarDescarte ? (
                         <button
                         onClick={() => setConfirmarDescarte(true)}
@@ -248,7 +287,7 @@
             >
             {vigentes.length === 0 && !cargando
                 ? "Sin participantes"
-                : ganadores.length > 0
+                : ganadoresPremio.length > 0
                 ? "Sortear otro"
                 : "¡Sortear!"}
             </button>
@@ -283,6 +322,12 @@
                     >
                         @{g.instagram}
                     </a>
+                    {g.premio && (
+                        <span className="text-[#3b1a1f]/60">
+                        {" "}
+                        · {PREMIOS[g.premio].nombre}
+                        </span>
+                    )}
                     </li>
                 ))}
                 {descartados.map((d) => (
