@@ -32,6 +32,7 @@ import {
 import { descargarExcelEntrega } from "../../utils/excelEntrega";
 import { toast } from "react-toastify";
 import { generarPdfPedido } from "../../utils/pdfPedido";
+import { pdfAImagenes } from "../../utils/pdfAImagenes";
 
 const ESTADO_ESTILOS: Record<EstadoPedido, string> = {
   "En revisión": "bg-amber-100 text-amber-800 border border-amber-300",
@@ -291,7 +292,12 @@ export default function PedidosAdminTabla() {
           metodoEnvio: p.metodo_envio,
           items: resumenPorPedido.get(p.id) ?? [],
         });
-        zip.file(`pedido-${p.id}-resumen.pdf`, doc.output("arraybuffer"));
+
+        const imagenes = await pdfAImagenes(doc);
+        imagenes.forEach((blob, i) => {
+          const sufijo = imagenes.length > 1 ? `-p${i + 1}` : "";
+          zip.file(`pedido-${p.id}-resumen${sufijo}.png`, blob);
+        });
       }
 
       const blob = await zip.generateAsync({ type: "blob" });
@@ -303,7 +309,7 @@ export default function PedidosAdminTabla() {
       URL.revokeObjectURL(url);
     } catch (e) {
       console.error("Error generando el zip de pedidos:", e);
-      toast.error("No se pudieron generar los PDF");
+      toast.error("No se pudieron generar los archivos");
     } finally {
       setDescargandoZip(false);
     }
