@@ -304,8 +304,7 @@ export default function PedidosAdminTabla() {
           items: resumenPorPedido.get(p.id) ?? [],
         });
 
-        const imagenes = await pdfAImagenes(doc);
-        imagenes.forEach(async (blob, i) => {await agregarComoImagenes(doc, `pedido-${p.id}-resumen`);});
+        await agregarComoImagenes(doc, `pedido-${p.id}-resumen`);
       }
 
       const blob = await zip.generateAsync({ type: "blob" });
