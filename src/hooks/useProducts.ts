@@ -135,6 +135,7 @@ useEffect(() => {
         imagenes_producto ( url, es_principal )
         `)
         .eq("subcategoria_id", s.id)
+        .eq("activo", true)
         .limit(limitPorSubcat)
     );
 
