@@ -58,6 +58,27 @@ import {
   calcularCostoEnvio,
 } from "../utils/MetodoEnvio";
 import { useDiasBloqueados } from "../hooks/useDisponibility";
+import {
+  parsearMensajeWhatsapp,
+  type DatosWhatsapp,
+  normalizar,
+  parsearFecha
+} from "../utils/parsearMensajeWhatsapp";
+
+
+const buscarMetodo = (texto: string) => {
+  const t = normalizar(texto);
+  if (!t) return undefined;
+
+  const exacto = METODOS_ENVIO.find((m) => normalizar(m.label) === t);
+  if (exacto) return exacto;
+
+  const parciales = METODOS_ENVIO.filter((m) => {
+    const l = normalizar(m.label);
+    return l.includes(t) || t.includes(l);
+  });
+  return parciales.length === 1 ? parciales[0] : undefined;
+};
 
 export const CarritoDeCompras = () => {
   const {
@@ -75,6 +96,7 @@ export const CarritoDeCompras = () => {
   const [fechaEntrega, setFechaEntrega] = useState<Date | null>(null);
   const [precios, setPrecios] = useState<Record<number, number>>({});
   const [telefonoCuenta, setTelefonoCuenta] = useState<string | null>(null);
+  const [datosPegados, setDatosPegados] = useState<DatosWhatsapp | null>(null);
   const { eliminarItem } = useCart();
   const redirigir = useNavigate();
 
@@ -123,6 +145,8 @@ export const CarritoDeCompras = () => {
       setHoraRetiro("");
     }
   };
+
+
   const manejarConfirmacion = async () => {
     if (confirmando) return;
 
@@ -257,6 +281,72 @@ export const CarritoDeCompras = () => {
       }
     })();
   }, []);
+
+useEffect(() => {
+  const alPegar = (e: ClipboardEvent) => {
+    const texto = e.clipboardData?.getData("text") ?? "";
+    const datos = parsearMensajeWhatsapp(texto);
+
+    // Menos de 3 campos = pegado normal, no se toca
+    if (Object.keys(datos).length < 3) return;
+
+    e.preventDefault();
+    setDatosPegados(datos);
+    toast.success("Datos pegados. Revísalos antes de confirmar.");
+  };
+
+  document.addEventListener("paste", alPegar);
+  return () => document.removeEventListener("paste", alPegar);
+}, []);
+
+useEffect(() => {
+  if (!datosPegados) return;
+  const { metodoEnvio: textoMetodo, fechaEntrega: textoFecha } = datosPegados;
+  if (!textoMetodo && !textoFecha) return;
+
+  // 1. Método
+  let valorMetodo = metodoEnvio;
+  if (textoMetodo) {
+    const encontrado = buscarMetodo(textoMetodo);
+    if (encontrado) {
+      valorMetodo = encontrado.value;
+      setMetodoEnvio(encontrado.value);
+      setHoraRetiro("");
+    } else {
+      toast.warning("No pude identificar el método de envío. Selecciónalo a mano.");
+    }
+  }
+
+  // 2. Fecha, validada contra el método ya resuelto
+  const fecha = textoFecha ? parsearFecha(textoFecha) : fechaEntrega;
+  if (textoFecha && !fecha) {
+    toast.warning("No pude leer la fecha de entrega. Selecciónala a mano.");
+  }
+  if (!fecha) return;
+
+  const metodoNuevo = obtenerMetodo(valorMetodo);
+  const hoy = new Date();
+  hoy.setHours(0, 0, 0, 0);
+  const minimo =
+    metodoNuevo?.fechaMinima && metodoNuevo.fechaMinima > hoy
+      ? metodoNuevo.fechaMinima
+      : hoy;
+
+  const valida =
+    fecha >= minimo &&
+    fechaPermitida(metodoNuevo, fecha) &&
+    !estaBloqueado(fecha) &&
+    (!metodoNuevo || metodoDisponibleEnFecha(metodoNuevo, fecha));
+
+  if (valida) {
+    setFechaEntrega(fecha);
+    setHoraRetiro("");
+  } else {
+    setFechaEntrega(null);
+    toast.warning("La fecha no está disponible para ese método de envío. Elige otra.");
+  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+}, [datosPegados]);
 
   const eliminarItemCarrito = async (uid: UID) => {
     const item = items.find((it) => it.uid === uid);
@@ -679,9 +769,16 @@ export const CarritoDeCompras = () => {
               </div>
             </div>
 
-            {esDelivery && <FormularioDireccionEntrega ref={refEntrega} />}
+{esDelivery && (
+  <FormularioDireccionEntrega
+    ref={refEntrega}
+    valoresIniciales={datosPegados}
+  />
+)}
 
-            {sesion && <FormularioContacto ref={refContacto} />}
+{sesion && (
+  <FormularioContacto ref={refContacto} valoresIniciales={datosPegados} />
+)}
           </div>
 
           {navidad ? (
