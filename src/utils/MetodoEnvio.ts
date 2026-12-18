@@ -272,3 +272,9 @@
     if (esHoy(fecha) && hora < horaMinimaHoy(anticipacionMin)) return false;
     return true;
     };
+
+export const comunasDeMetodo = (metodo?: MetodoEnvio): string[] => {
+  if (metodo?.value === "Delivery Santiago Urbano") return COMUNAS_SANTIAGO_URBANO;
+  if (metodo?.value === "Delivery a Comunas rurales") return COMUNAS_RURALES;
+  return [];
+};

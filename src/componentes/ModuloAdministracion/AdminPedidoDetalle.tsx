@@ -8,8 +8,9 @@ import {
   modificarItemPedido,
   obtenerOpcionesEdicion,
   obtenerCatalogoProductos,
-  agregarItemPedido, actualizarDatosPedido,
-  type DatosPedidoEditable
+  agregarItemPedido,
+  actualizarDatosPedido,
+  type DatosPedidoEditable,
 } from "../../hooks/useOrders";
 import ModalEditarDatosPedido from "../../componentes/ModuloAdministracion/ModalEditarDatosPedido";
 import { descargarPdfEntrega } from "../../utils/pdfEntrega";
@@ -609,7 +610,9 @@ export default function AdminPedidoDetalle() {
           body: { pedidoId },
         });
         if (error)
-          toast.warning("Datos guardados, pero no se pudo actualizar Google Calendar.");
+          toast.warning(
+            "Datos guardados, pero no se pudo actualizar Google Calendar.",
+          );
       }
 
       toast.success("Datos del pedido actualizados");
@@ -826,10 +829,11 @@ export default function AdminPedidoDetalle() {
                   <button
                     type="button"
                     onClick={handleClickEdicion}
-                    className={`inline-flex items-center gap-2 px-5 py-2 rounded-xl font-semibold text-sm border-2 transition-all ${editando
-                      ? "bg-[#6F2521]/10 border-[#6F2521] text-[#6F2521]"
-                      : "bg-white border-gray-200 text-gray-700 hover:border-[#6F2521] hover:text-[#6F2521]"
-                      }`}
+                    className={`inline-flex items-center gap-2 px-5 py-2 rounded-xl font-semibold text-sm border-2 transition-all ${
+                      editando
+                        ? "bg-[#6F2521]/10 border-[#6F2521] text-[#6F2521]"
+                        : "bg-white border-gray-200 text-gray-700 hover:border-[#6F2521] hover:text-[#6F2521]"
+                    }`}
                   >
                     <Pencil className="w-4 h-4" />
                     {editando ? "Terminar edición" : "Editar pedido"}
@@ -851,20 +855,152 @@ export default function AdminPedidoDetalle() {
           </div>
 
           {/* Información del Cliente */}
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
-              <User className="w-5 h-5 text-[#6F2521]" />
-              Información del Cliente
-            </h2>
-            {editando && (
-              <button
-                type="button"
-                onClick={() => setEditandoDatos(true)}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl font-semibold text-sm border-2 bg-white border-gray-200 text-gray-700 hover:border-[#6F2521] hover:text-[#6F2521] transition-all"
-              >
-                <Pencil className="w-4 h-4" />
-                Editar datos
-              </button>
+          <div className="p-4 sm:p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
+                <User className="w-5 h-5 text-[#6F2521]" />
+                Información del Cliente
+              </h2>
+              {editando && (
+                <button
+                  type="button"
+                  onClick={() => setEditandoDatos(true)}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl font-semibold text-sm border-2 bg-white border-gray-200 text-gray-700 hover:border-[#6F2521] hover:text-[#6F2521] transition-all"
+                >
+                  <Pencil className="w-4 h-4" />
+                  Editar datos
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {/* Nombre */}
+              <div className="bg-gray-50 rounded-xl p-4 border border-gray-200">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-[#6F2521]/10 rounded-lg flex items-center justify-center flex-shrink-0">
+                    <User className="w-5 h-5 text-[#6F2521]" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs text-gray-500 mb-1">Cliente</p>
+                    <p className="font-semibold text-gray-800 truncate">
+                      {cabecera.cliente_nombre ?? "—"}{" "}
+                      {cabecera.cliente_apellido ?? ""}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Teléfono – hace click y abre WhatsApp con el detalle */}
+              <div className="bg-gray-50 rounded-xl p-4 border border-gray-200">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-[#6F2521]/10 rounded-lg flex items-center justify-center flex-shrink-0">
+                    <Phone className="w-5 h-5 text-[#6F2521]" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs text-gray-500 mb-1">Teléfono</p>
+                    {cabecera.cliente_telefono ? (
+                      <button
+                        type="button"
+                        onClick={() => openWhatsApp(waHref)}
+                        disabled={!waHref}
+                        className="font-semibold text-[#6F2521] hover:text-[#8B3330] underline underline-offset-2 disabled:no-underline disabled:text-gray-400"
+                        title="Abrir WhatsApp con el detalle del pedido"
+                      >
+                        {cabecera.cliente_telefono}
+                      </button>
+                    ) : (
+                      <span className="font-semibold text-gray-400">—</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Fecha y hora */}
+              <div className="bg-gray-50 rounded-xl p-4 border border-gray-200 sm:col-span-2 lg:col-span-1">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-[#6F2521]/10 rounded-lg flex items-center justify-center flex-shrink-0">
+                    <Calendar className="w-5 h-5 text-[#6F2521]" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs text-gray-500 mb-1">
+                      Fecha de solicitud
+                    </p>
+                    <p className="font-semibold text-gray-800">
+                      {fmtFecha(cabecera.fecha_solicitud)}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Correo */}
+              <div className="bg-gray-50 rounded-xl p-4 border border-gray-200">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-[#6F2521]/10 rounded-lg flex items-center justify-center flex-shrink-0">
+                    <Mail className="w-5 h-5 text-[#6F2521]" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs text-gray-500 mb-1">Correo</p>
+                    <p className="font-semibold text-gray-800 truncate">
+                      {cabecera.cliente_email ?? "—"}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Fecha de entrega */}
+              <div className="bg-gray-50 rounded-xl p-4 border border-gray-200">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-[#6F2521]/10 rounded-lg flex items-center justify-center flex-shrink-0">
+                    <Calendar className="w-5 h-5 text-[#6F2521]" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs text-gray-500 mb-1">
+                      Fecha de entrega
+                    </p>
+                    <p className="font-semibold text-gray-800">
+                      {" "}
+                      {fmtFechaEntrega(cabecera.fecha_entrega)}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Envío */}
+              <div className="bg-gray-50 rounded-xl p-4 border border-gray-200">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-[#6F2521]/10 rounded-lg flex items-center justify-center flex-shrink-0">
+                    <Truck className="w-5 h-5 text-[#6F2521]" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs text-gray-500 mb-1">Envío</p>
+                    <p className="font-semibold text-gray-800">
+                      {cabecera.metodo_envio ?? "—"}
+                      {cabecera.hora_retiro ? ` · ${cabecera.hora_retiro}` : ""}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+            {esDelivery && camposEntrega.length > 0 && (
+              <div className="mt-6">
+                <h3 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
+                  <Truck className="w-5 h-5 text-[#6F2521]" />
+                  Datos de delivery
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {camposEntrega.map(({ etiqueta, valor }) => (
+                    <div
+                      key={etiqueta}
+                      className="bg-gray-50 rounded-xl p-4 border border-gray-200"
+                    >
+                      <p className="text-xs text-gray-500 mb-1">{etiqueta}</p>
+                      <p className="font-semibold text-gray-800 break-words">
+                        {valor}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
             )}
           </div>
         </div>
@@ -1741,7 +1877,7 @@ export default function AdminPedidoDetalle() {
                           const descuadra =
                             it.subtotal != null &&
                             Math.round(esperado) !==
-                            Math.round(Number(it.subtotal));
+                              Math.round(Number(it.subtotal));
                           return (
                             <tr key={it.item_id}>
                               <td className="px-4 py-3 text-gray-700">
@@ -1984,40 +2120,40 @@ export default function AdminPedidoDetalle() {
 
               {(itemAEditar.tipo_formulario === "torta" ||
                 itemAEditar.tipo_formulario === "minicake") && (
-                  <label className="block text-sm font-medium text-gray-700">
-                    Sabor
-                    <select
-                      value={form.sabor_id ?? ""}
-                      onChange={(e) =>
-                        setForm((f) => ({ ...f, sabor_id: e.target.value }))
-                      }
-                      className="mt-1 w-full px-3 py-2 border-2 border-gray-200 rounded-xl"
-                    >
-                      <option value="">— Sin sabor —</option>
-                      {opciones.sabores.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.nombre}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
+                <label className="block text-sm font-medium text-gray-700">
+                  Sabor
+                  <select
+                    value={form.sabor_id ?? ""}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, sabor_id: e.target.value }))
+                    }
+                    className="mt-1 w-full px-3 py-2 border-2 border-gray-200 rounded-xl"
+                  >
+                    <option value="">— Sin sabor —</option>
+                    {opciones.sabores.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.nombre}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
 
               {(itemAEditar.tipo_formulario === "galletas" ||
                 itemAEditar.tipo_formulario === "navidad") && (
-                  <label className="block text-sm font-medium text-gray-700">
-                    Cantidad
-                    <input
-                      type="number"
-                      min={1}
-                      value={form.cantidad ?? 1}
-                      onChange={(e) =>
-                        setForm((f) => ({ ...f, cantidad: e.target.value }))
-                      }
-                      className="mt-1 w-full px-3 py-2 border-2 border-gray-200 rounded-xl"
-                    />
-                  </label>
-                )}
+                <label className="block text-sm font-medium text-gray-700">
+                  Cantidad
+                  <input
+                    type="number"
+                    min={1}
+                    value={form.cantidad ?? 1}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, cantidad: e.target.value }))
+                    }
+                    className="mt-1 w-full px-3 py-2 border-2 border-gray-200 rounded-xl"
+                  />
+                </label>
+              )}
 
               <label className="block text-sm font-medium text-gray-700">
                 Detalle
@@ -2119,7 +2255,6 @@ export default function AdminPedidoDetalle() {
             </div>
           </div>
         </div>
-
       )}
 
       {editandoDatos && (
