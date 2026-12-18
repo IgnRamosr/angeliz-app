@@ -29,7 +29,7 @@
         "¿Recibe el titular?": f.recibePedidoTitular === false ? "No" : "Sí",
         "Nombre receptor": f.recibePedidoTitular === false ? (f.receptorNombre ?? "") : "",
         "Apellido receptor": f.recibePedidoTitular === false ? (f.receptorApellido ?? "") : "",
-        "Teléfono receptor": f.recibePedidoTitular === false ? (f.receptorTelefono ?? "") : "",
+        "Teléfono adicional": f.receptorTelefono ?? "",
     }));
 
     const hoja = XLSX.utils.json_to_sheet(datos);

@@ -4,7 +4,7 @@
 import { supabase } from "../supabase/supabaseClient"
 import type {ProfileData} from "../assets/types-interfaces/interfaces"
 import type { Rol } from "../assets/types-interfaces/types"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 // useUserProfile.ts
 export const useUserProfile = () => {
@@ -23,9 +23,10 @@ export const useUserProfile = () => {
 export const useUserRole = () => {
     const [rol, setRol] = useState<Rol>(null);
     const [cargando, setCargando] = useState(true);
+    const userIdRef = useRef<string | null>(null);
 
     useEffect(() => {
-        const cargarRol = async (userId: string | undefined) => {
+        const cargarRol = async (userId: string | null) => {
             if (!userId) {
                 setRol(null);
                 setCargando(false);
@@ -39,27 +40,37 @@ export const useUserRole = () => {
                     .eq("id", userId)
                     .single();
 
-                if (!error && data?.tipo) setRol(data.tipo as Rol);
-                else setRol(null);
+                // Si falla la red, no pisamos el rol que ya teníamos
+                if (!error) setRol((data?.tipo as Rol) ?? null);
             } finally {
                 setCargando(false);
             }
         };
 
-        // Carga inicial
-        supabase.auth.getUser().then(({ data: { user } }) => {
-            cargarRol(user?.id);
+        // Carga inicial (getSession lee local, no hace request)
+        supabase.auth.getSession().then(({ data: { session } }) => {
+            userIdRef.current = session?.user?.id ?? null;
+            cargarRol(userIdRef.current);
         });
 
-        // Reacciona a cambios de sesión
         const { data } = supabase.auth.onAuthStateChange((event, session) => {
-            if (event === 'SIGNED_IN') {
-                setCargando(true); // importante: vuelve a indicar que está cargando
-                cargarRol(session?.user?.id);
-            }
-            if (event === 'SIGNED_OUT') {
+            if (event === "SIGNED_OUT") {
+                userIdRef.current = null;
                 setRol(null);
                 setCargando(false);
+                return;
+            }
+
+            if (event === "SIGNED_IN") {
+                const nuevoId = session?.user?.id ?? null;
+
+                // Mismo usuario (volviste a la pestaña): no hacer nada
+                if (nuevoId === userIdRef.current) return;
+
+                // Usuario distinto (login, anónimo → registrado, etc.)
+                userIdRef.current = nuevoId;
+                setCargando(true);
+                setTimeout(() => cargarRol(nuevoId), 0);
             }
         });
 

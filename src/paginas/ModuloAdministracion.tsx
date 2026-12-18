@@ -79,7 +79,7 @@ export default function AdminApp() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Tab Pedidos */}
         {tabActiva === "pedidos" && (
-          <section className="animate-fadeIn">
+          <section className={tabActiva === "pedidos" ? "animate-fadeIn" : "hidden"}>
             <div className="bg-white rounded-2xl shadow-lg border border-gray-200 overflow-hidden">
               <div className="bg-gradient-to-r from-[#6F2521] to-[#8B3330] px-6 py-4">
                 <h2 className="text-2xl font-bold text-white flex items-center gap-3">
@@ -100,7 +100,7 @@ export default function AdminApp() {
 
         {/* Tab Disponibilidad */}
         {tabActiva === "disponibilidad" && (
-          <section className="animate-fadeIn">
+          <section className={tabActiva === "disponibilidad" ? "animate-fadeIn" : "hidden"}>
             <div className="bg-white rounded-2xl shadow-lg border border-gray-200 overflow-hidden">
               <div className="bg-gradient-to-r from-[#6F2521] to-[#8B3330] px-6 py-4">
                 <h2 className="text-2xl font-bold text-white flex items-center gap-3">

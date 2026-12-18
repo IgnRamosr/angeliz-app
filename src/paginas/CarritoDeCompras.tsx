@@ -19,6 +19,7 @@ import {
   ChevronDown,
   ChevronUp,
   Package,
+  Info,
 } from "lucide-react";
 
 import { useRef } from "react";
@@ -62,9 +63,8 @@ import {
   parsearMensajeWhatsapp,
   type DatosWhatsapp,
   normalizar,
-  parsearFecha
+  parsearFecha,
 } from "../utils/parsearMensajeWhatsapp";
-
 
 const buscarMetodo = (texto: string) => {
   const t = normalizar(texto);
@@ -146,7 +146,6 @@ export const CarritoDeCompras = () => {
     }
   };
 
-
   const manejarConfirmacion = async () => {
     if (confirmando) return;
 
@@ -205,20 +204,19 @@ export const CarritoDeCompras = () => {
         datosEntrega = resEntrega;
       }
 
-        const telefonoCliente = datos?.telefono ?? telefonoCuenta;
-        if (
-          telefonoCliente &&
-          normalizarTelefono(telefonoCliente) ===
-            normalizarTelefono(resEntrega?.receptorTelefono ?? "")
-        ) {
-          const msg =
-            "El teléfono adicional debe ser distinto al teléfono de contacto.";
-          refEntrega.current?.marcarErrorTelefono(msg);
-          toast.warning(msg);
-          setConfirmando(false);
-          return;
-        }
-
+      const telefonoCliente = datos?.telefono ?? telefonoCuenta;
+      if (
+        telefonoCliente &&
+        normalizarTelefono(telefonoCliente) ===
+          normalizarTelefono(resEntrega?.receptorTelefono ?? "")
+      ) {
+        const msg =
+          "El teléfono adicional debe ser distinto al teléfono de contacto.";
+        refEntrega.current?.marcarErrorTelefono(msg);
+        toast.warning(msg);
+        setConfirmando(false);
+        return;
+      }
 
       const datosEnvio = {
         metodoEnvio,
@@ -282,71 +280,75 @@ export const CarritoDeCompras = () => {
     })();
   }, []);
 
-useEffect(() => {
-  const alPegar = (e: ClipboardEvent) => {
-    const texto = e.clipboardData?.getData("text") ?? "";
-    const datos = parsearMensajeWhatsapp(texto);
+  useEffect(() => {
+    const alPegar = (e: ClipboardEvent) => {
+      const texto = e.clipboardData?.getData("text") ?? "";
+      const datos = parsearMensajeWhatsapp(texto);
 
-    // Menos de 3 campos = pegado normal, no se toca
-    if (Object.keys(datos).length < 3) return;
+      // Menos de 3 campos = pegado normal, no se toca
+      if (Object.keys(datos).length < 3) return;
 
-    e.preventDefault();
-    setDatosPegados(datos);
-    toast.success("Datos pegados. Revísalos antes de confirmar.");
-  };
+      e.preventDefault();
+      setDatosPegados(datos);
+      toast.success("Datos pegados. Revísalos antes de confirmar.");
+    };
 
-  document.addEventListener("paste", alPegar);
-  return () => document.removeEventListener("paste", alPegar);
-}, []);
+    document.addEventListener("paste", alPegar);
+    return () => document.removeEventListener("paste", alPegar);
+  }, []);
 
-useEffect(() => {
-  if (!datosPegados) return;
-  const { metodoEnvio: textoMetodo, fechaEntrega: textoFecha } = datosPegados;
-  if (!textoMetodo && !textoFecha) return;
+  useEffect(() => {
+    if (!datosPegados) return;
+    const { metodoEnvio: textoMetodo, fechaEntrega: textoFecha } = datosPegados;
+    if (!textoMetodo && !textoFecha) return;
 
-  // 1. Método
-  let valorMetodo = metodoEnvio;
-  if (textoMetodo) {
-    const encontrado = buscarMetodo(textoMetodo);
-    if (encontrado) {
-      valorMetodo = encontrado.value;
-      setMetodoEnvio(encontrado.value);
+    // 1. Método
+    let valorMetodo = metodoEnvio;
+    if (textoMetodo) {
+      const encontrado = buscarMetodo(textoMetodo);
+      if (encontrado) {
+        valorMetodo = encontrado.value;
+        setMetodoEnvio(encontrado.value);
+        setHoraRetiro("");
+      } else {
+        toast.warning(
+          "No pude identificar el método de envío. Selecciónalo a mano.",
+        );
+      }
+    }
+
+    // 2. Fecha, validada contra el método ya resuelto
+    const fecha = textoFecha ? parsearFecha(textoFecha) : fechaEntrega;
+    if (textoFecha && !fecha) {
+      toast.warning("No pude leer la fecha de entrega. Selecciónala a mano.");
+    }
+    if (!fecha) return;
+
+    const metodoNuevo = obtenerMetodo(valorMetodo);
+    const hoy = new Date();
+    hoy.setHours(0, 0, 0, 0);
+    const minimo =
+      metodoNuevo?.fechaMinima && metodoNuevo.fechaMinima > hoy
+        ? metodoNuevo.fechaMinima
+        : hoy;
+
+    const valida =
+      fecha >= minimo &&
+      fechaPermitida(metodoNuevo, fecha) &&
+      !estaBloqueado(fecha) &&
+      (!metodoNuevo || metodoDisponibleEnFecha(metodoNuevo, fecha));
+
+    if (valida) {
+      setFechaEntrega(fecha);
       setHoraRetiro("");
     } else {
-      toast.warning("No pude identificar el método de envío. Selecciónalo a mano.");
+      setFechaEntrega(null);
+      toast.warning(
+        "La fecha no está disponible para ese método de envío. Elige otra.",
+      );
     }
-  }
-
-  // 2. Fecha, validada contra el método ya resuelto
-  const fecha = textoFecha ? parsearFecha(textoFecha) : fechaEntrega;
-  if (textoFecha && !fecha) {
-    toast.warning("No pude leer la fecha de entrega. Selecciónala a mano.");
-  }
-  if (!fecha) return;
-
-  const metodoNuevo = obtenerMetodo(valorMetodo);
-  const hoy = new Date();
-  hoy.setHours(0, 0, 0, 0);
-  const minimo =
-    metodoNuevo?.fechaMinima && metodoNuevo.fechaMinima > hoy
-      ? metodoNuevo.fechaMinima
-      : hoy;
-
-  const valida =
-    fecha >= minimo &&
-    fechaPermitida(metodoNuevo, fecha) &&
-    !estaBloqueado(fecha) &&
-    (!metodoNuevo || metodoDisponibleEnFecha(metodoNuevo, fecha));
-
-  if (valida) {
-    setFechaEntrega(fecha);
-    setHoraRetiro("");
-  } else {
-    setFechaEntrega(null);
-    toast.warning("La fecha no está disponible para ese método de envío. Elige otra.");
-  }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-}, [datosPegados]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [datosPegados]);
 
   const eliminarItemCarrito = async (uid: UID) => {
     const item = items.find((it) => it.uid === uid);
@@ -697,9 +699,26 @@ useEffect(() => {
                       ))}
                     </select>
 
+
                     {metodo?.mensaje && (
                       <p className="text-sm text-gray-700 bg-amber-50 border border-amber-200 rounded-lg p-3 whitespace-pre-line">
                         {metodo.mensaje}
+                      </p>
+                    )}
+
+                    {esDelivery && (
+                      <div className="flex items-start gap-2 text-sm text-blue-900 bg-blue-50 border border-blue-200 rounded-lg p-3">
+                        <Info className="w-4 h-4 mt-0.5 flex-shrink-0" />
+                        <span>
+                          Las entregas se realizan en el rango
+                          horario desde las 11:00 hrs hasta las 22:00 hrs.
+                        </span>
+                      </div>
+                    )}
+
+                    {reglaFecha && (
+                      <p className="text-sm text-gray-700 bg-amber-50 border border-amber-200 rounded-lg p-3">
+                        {reglaFecha.mensaje}
                       </p>
                     )}
                     {reglaFecha && (
@@ -769,16 +788,19 @@ useEffect(() => {
               </div>
             </div>
 
-{esDelivery && (
-  <FormularioDireccionEntrega
-    ref={refEntrega}
-    valoresIniciales={datosPegados}
-  />
-)}
+            {esDelivery && (
+              <FormularioDireccionEntrega
+                ref={refEntrega}
+                valoresIniciales={datosPegados}
+              />
+            )}
 
-{sesion && (
-  <FormularioContacto ref={refContacto} valoresIniciales={datosPegados} />
-)}
+            {sesion && (
+              <FormularioContacto
+                ref={refContacto}
+                valoresIniciales={datosPegados}
+              />
+            )}
           </div>
 
           {navidad ? (
