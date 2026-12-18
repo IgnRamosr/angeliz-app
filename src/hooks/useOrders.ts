@@ -21,6 +21,64 @@
     item_subtotal: number | null;
     };
 
+    export type DatosDelivery = {
+  direccion: string;
+  comuna: string;
+  calleReferencia: string;
+  deptoOCasa: "Casa" | "Departamento";
+  numeroDepartamento: string;
+  observacion: string;
+  recibePedidoTitular: boolean;
+  receptorNombre: string;
+  receptorApellido: string;
+  receptorTelefono: string;
+};
+
+export type DatosPedidoEditable = {
+  telefono: string;
+  correo: string;
+  fechaEntrega: string; // yyyy-mm-dd
+  metodoEnvio: string;
+  horaRetiro: string;   // HH:mm
+  costoEnvio: number;
+  delivery: DatosDelivery | null;
+};
+
+export async function actualizarDatosPedido(
+  pedidoId: number,
+  d: DatosPedidoEditable,
+) {
+  const esDelivery = d.metodoEnvio.toLowerCase().includes("delivery");
+  const del = d.delivery;
+
+  const { error } = await supabase.rpc("actualizar_datos_pedido", {
+    p_pedido_id: pedidoId,
+    p_cliente: { telefono: d.telefono, correo: d.correo },
+    p_pedido: {
+      fecha_entrega: d.fechaEntrega,
+      metodo_envio: d.metodoEnvio,
+      hora_retiro: esDelivery ? null : d.horaRetiro || null,
+      costo_envio: d.costoEnvio,
+    },
+    p_delivery:
+      esDelivery && del
+        ? {
+            direccion: del.direccion,
+            comuna: del.comuna,
+            calle_referencia: del.calleReferencia,
+            depto_o_casa: del.deptoOCasa,
+            numero_departamento: del.numeroDepartamento,
+            observacion: del.observacion,
+            recibe_pedido_titular: del.recibePedidoTitular,
+            receptor_nombre: del.receptorNombre,
+            receptor_apellido: del.receptorApellido,
+            receptor_telefono: del.receptorTelefono,
+          }
+        : null,
+  });
+  if (error) throw new Error(error.message);
+}
+
     export async function listarPedidosUsuario(): Promise<PedidoConItems[]> {
     const {
         data: { user },
